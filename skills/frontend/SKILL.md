@@ -1,6 +1,6 @@
 ---
 name: frontend
-description: Our rules for front-end work - which design system an interface follows, how a page is structured, what a landing page shows and says, how a form is validated, where UI components come from, how their code enters a project, what draws a diagram or a chart and how a dashboard is built. Use when building, changing or reviewing a user interface - a web page, a component, a layout, styles, a React, Vue, Svelte, HTML or CSS file, a standalone HTML file or an HTML artifact, a landing page, a sign-up or login screen, a pricing page, a call to action, a form or its validation, a dashboard, a prototype, a chart, a graph, a KPI tile, a diagram, a schema, a flowchart, an architecture or data-model view - and before adding a UI component, a UI library or any front-end dependency, even for a one-line change. Emil Kowalski's vendored skills (`emil-design-eng`, `animate`, `pick-ui-library` and the others) cover motion and polish; where one of them disagrees with this skill, this one wins.
+description: Our rules for front-end work - which design system an interface follows, how it is styled, how a page is structured, what a landing page shows and says, how a form is validated, where UI components come from, how their code enters a project, what draws a diagram or a chart and how a dashboard is built. Use when building, changing or reviewing a user interface - a web page, a component, a layout, styles, a React, Vue, Svelte, HTML or CSS file, a standalone HTML file or an HTML artifact, a landing page, a sign-up or login screen, a pricing page, a call to action, a form or its validation, a dashboard, a prototype, a chart, a graph, a KPI tile, a diagram, a schema, a flowchart, an architecture or data-model view - and before adding a UI component, a UI library or any front-end dependency, even for a one-line change. Emil Kowalski's vendored skills (`emil-design-eng`, `animate`, `pick-ui-library` and the others) cover motion and polish; where one of them disagrees with this skill, this one wins.
 ---
 
 # Frontend: design system, page structure, landing pages, forms, components, diagrams and charts
@@ -56,13 +56,29 @@ already taken) runs on the server, and its error comes back to the field it conc
 
 ## Stack
 
-Build static first: plain HTML, or Astro when the site has several pages or shared layouts. React comes in only where
-the interface cannot work without it (state that lives in the browser, interaction that markup and CSS cannot
-express), and only for that part, as an island in the static page rather than a whole React application. Say in
-your report which part needed React and why.
+Build static first, with Astro. React comes in only where the interface cannot work without it (state that lives in
+the browser, interaction that markup and CSS cannot express), and only for that part, as an island in the static
+page rather than a whole React application. Say in your report which part needed React and why. The one exception
+is a quick MVP or prototype that needs no server, which the user wants fast: it is a Vite and React application. A
+standalone HTML file or an HTML artifact stays plain HTML.
 
 The sources below are mostly React. A component being available there in React is not a reason to use React: for an
 element with no client state, take its markup and styles into the static page.
+
+## Styles
+
+In a project with a bundler, every component of a web interface is styled with StyleX, compiled by
+`@stylexjs/unplugin`: read StyleX's installation page for the project's bundler each time, since its setup changes.
+
+- Global CSS holds only the design tokens as custom properties, the reset and the element defaults, in the one CSS
+  entry point that StyleX appends its output to. A component never gets a stylesheet of its own.
+- A style reads a token through its custom property (`'var(--nn-action)'` in a `stylex.create` call), never its
+  value, so that the theme and the project's changes to its tokens still reach it.
+- In Astro, a component with styles is a `.tsx` component styled with StyleX. Rendered without a `client:`
+  directive, Astro turns it into HTML at build time and sends no JavaScript for it, so the page stays static.
+- A vendored component's Tailwind classes or stylesheet are rewritten in StyleX before committing, as its Radix
+  primitives are rewritten on Base UI.
+- A standalone HTML file or an HTML artifact has no build step to compile StyleX: it is styled in plain CSS.
 
 ## Diagrams
 
