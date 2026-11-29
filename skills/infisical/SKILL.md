@@ -29,6 +29,8 @@ deployment, roles), read the vendored official skills `infisical-setup`, `infisi
 5. **Every copy is verified**: hash the source and the destination value and compare (`scripts/copy-secret.sh` does it).
 6. Never run `docker compose config`, `env`, `printenv` or `set` where secrets are loaded; never `cat` a `.env`.
 7. Anything printed by mistake is treated as leaked: tell the user and rotate it.
+8. Before running a diagnostic against a credential store, decide which fields may leave it. Prefer the application's status or list command. If a script must parse a response, validate its shape and emit only explicitly allowed fields inside the process that reads it. For a remote file, do that on the remote machine before SSH returns any output. A schema probe may print field names and types, never an object or list of records.
+9. For Infisical inventory, run `bash scripts/list-secret-names.sh VAULT ENV /FOLDER` from this skill's directory. It needs `bash`, `infisical` and `jq`, uses the local CLI session and emits only names. Use it where that session is authorized.
 
 ## Secrets of a repository
 
