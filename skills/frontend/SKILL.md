@@ -5,6 +5,12 @@ description: Our rules for front-end work - which design system an interface fol
 
 # Frontend: design system, page structure, landing pages, forms, components, diagrams and charts
 
+## Technologies
+
+Which technology does a job (a framework, a library, a tool) is decided in the skill `nextnode-stack`, which also
+says when the user's or the project's own choice wins: read it before adding or replacing one. This skill holds only
+the rules for using the front-end technologies it names.
+
 ## Design system
 
 Every interface follows one design system, settled before its first visual decision (a colour, a font, a
