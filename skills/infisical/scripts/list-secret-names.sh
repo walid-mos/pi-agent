@@ -18,7 +18,18 @@ vault_id=$(infisical sm projects list --domain "$INFISICAL_DOMAIN" -o json --sil
   jq -er --arg vault "$1" '[.[] | select(.name == $vault) | .id] |
     if length == 1 then .[0] else error("vault name must match exactly one project") end')
 
-infisical sm secrets get --domain "$INFISICAL_DOMAIN" --projectId "$vault_id" --env "$2" --path "$3" \
-  --include-imports=false --expand=false -o json --silent |
-  jq -r 'if . == null then [] else . end | map(.secretKey) |
-    if all(.[]; type == "string") then sort | unique | .[] else error("unexpected secret metadata format") end'
+# Request empty assignments from Infisical. Buffer the names until the CLI and format checks both succeed.
+if ! names=$(infisical sm secrets generate-example-env --domain "$INFISICAL_DOMAIN" --projectId "$vault_id" \
+  --env "$2" --path "$3" --silent 2>&1 |
+  awk '
+    /^[[:space:]]*($|#)/ { next }
+    /^[A-Za-z_][A-Za-z0-9_]*=[[:space:]]*$/ { sub(/=.*/, ""); print; next }
+    { invalid = 1 }
+    END { exit invalid }
+  ' | LC_ALL=C sort -u); then
+  printf 'list-secret-names.sh: inventory failed or returned an unexpected format\n' >&2
+  exit 1
+fi
+if [ -n "$names" ]; then
+  printf '%s\n' "$names"
+fi
