@@ -43,9 +43,14 @@ Never use one for another's job: a browser to read an article or an X post costs
   `~/.config/pi/pi-vendor/packages/e2e/skills/e2e/references/mcp.md`); raising it changes `mcp.json`, so ask the user.
 - Each session has its own cookies, storage, logins and tabs, so several sessions, in one agent or in several at once,
   do not disturb each other.
-- Screenshots: the result carries the image itself, so look at it there. To keep a file, pass `screenshot {path}` a
-  relative path such as `screenshots/<name>.png`; it lands in `~/.local/state/e2e`, e2e's project root. A path outside
-  that directory, or a hidden file or directory in it, is refused (`POLICY_DENIED`).
+- For each screenshot, complete the action, wait for an assertion that identifies the requested state, then call
+  `screenshot` before the next action. Keep these calls sequential so the capture cannot race an action. For a native
+  select, check `select:open` on the intended control where supported. If clicking only focuses it, use its normal
+  keyboard interaction and check again. A focus ring alone does not establish that the picker is open.
+- Inspect the screenshot before leaving the state. If a verified-open native popup is missing from the viewport image,
+  report the capture limitation. To keep an image, pass `screenshot {path}` a relative path such as
+  `screenshots/<name>.png`. It lands in `~/.local/state/e2e`, e2e's project root. A path outside that directory, or a
+  hidden file or directory in it, is refused (`POLICY_DENIED`).
 
 ## The shared Chromium
 
