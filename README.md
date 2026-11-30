@@ -5,6 +5,10 @@ with tests runs them with `node --test extensions/<name>/`.
 
 `.gitignore` is an allowlist, so that credentials, sessions, the managed install and caches can never be committed.
 
+`claude-skills` links every user skill Pi loads into the skill directories of the other agents, so they read the same
+files: `~/.claude/skills` for Claude Code and `~/.gemini/config/skills` for Antigravity. The links it made in each
+are recorded in that directory's `.pi-links.json`.
+
 This repository is public. Third-party packages and private skills live in `~/.config/pi` (see its README), which
 `settings.json` loads as one local package, so this repository names none of them.
 

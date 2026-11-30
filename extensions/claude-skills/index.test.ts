@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import type { SlashCommandInfo, SourceInfo } from "@earendil-works/pi-coding-agent";
 
@@ -21,6 +21,7 @@ let home: string;
 let agentSkills: string;
 let otherSkills: string;
 let claudeSkills: string;
+let geminiSkills: string;
 let commands: SlashCommandInfo[];
 let notes: Note[];
 let handlers: Record<string, Handler>;
@@ -31,6 +32,7 @@ beforeEach(() => {
 	agentSkills = join(home, ".pi", "agent", "skills");
 	otherSkills = join(home, ".agents", "skills"); // another place Pi loads user skills from
 	claudeSkills = join(home, ".claude", "skills");
+	geminiSkills = join(home, ".gemini", "config", "skills");
 	process.env.HOME = home;
 	delete process.env.CLAUDE_CONFIG_DIR;
 	process.argv = ["node", "pi"];
@@ -103,7 +105,10 @@ test("a link that is already right is left alone, with nothing said", async () =
 	await start();
 
 	assert.equal(target("alpha"), alpha);
-	assert.deepEqual(notes, []);
+	assert.deepEqual(
+		notes.map((n) => n.message),
+		["[claude-skills] Antigravity skills: linked alpha"], // ~/.claude/skills was set up by hand; Antigravity's links are news
+	);
 });
 
 test("a link with a Pi skill's name is pointed at the directory Pi loads that skill from", async () => {
@@ -232,4 +237,69 @@ test("a filesystem failure is reported with its cause, not thrown", async () => 
 	await start();
 
 	assert.ok(notes.some((n) => n.level === "error" && n.message.includes(claudeSkills)));
+});
+
+test("Antigravity gets the same links, and each agent keeps its own", async () => {
+	const alpha = skillDir(agentSkills, "alpha");
+	loaded("alpha", alpha);
+
+	await start();
+
+	assert.equal(readlinkSync(join(geminiSkills, "alpha")), alpha);
+	assert.equal(readlinkSync(link("alpha")), alpha);
+	assert.match(readFileSync(join(geminiSkills, "alpha", "SKILL.md"), "utf8"), /name: alpha/);
+});
+
+test("a link with a foreign name in Antigravity's skills is left alone", async () => {
+	mkdirSync(geminiSkills, { recursive: true });
+	const foreign = skillDir(join(root, "antigravity-only"), "mine");
+	symlinkSync(foreign, join(geminiSkills, "mine"));
+
+	await start();
+
+	assert.equal(readlinkSync(join(geminiSkills, "mine")), foreign);
+});
+
+test("the real ~/.claude/skills is linked when CLAUDE_CONFIG_DIR points elsewhere", async () => {
+	const alpha = skillDir(agentSkills, "alpha");
+	const override = join(root, "claude-override");
+	loaded("alpha", alpha);
+	process.env.CLAUDE_CONFIG_DIR = override;
+
+	await start();
+
+	assert.equal(readlinkSync(join(home, ".claude", "skills", "alpha")), alpha);
+	assert.equal(readlinkSync(join(override, "skills", "alpha")), alpha);
+	assert.equal(readlinkSync(join(geminiSkills, "alpha")), alpha);
+});
+
+test("links Pi made in one skills directory are kept when it links another", async () => {
+	const alpha = skillDir(agentSkills, "alpha");
+	loaded("alpha", alpha);
+	await start();
+	const made = readlinkSync(link("alpha"));
+	process.env.CLAUDE_CONFIG_DIR = join(root, "claude-override");
+	rmSync(join(geminiSkills, "alpha"));
+
+	await start();
+
+	assert.equal(readlinkSync(link("alpha")), made);
+	assert.equal(readlinkSync(join(geminiSkills, "alpha")), alpha);
+});
+
+test("a skills directory given twice, plainly or through a link, is updated once", async () => {
+	const alpha = skillDir(agentSkills, "alpha");
+	loaded("alpha", alpha);
+	const shared = join(root, "shared-skills");
+	mkdirSync(shared);
+	mkdirSync(claudeSkills, { recursive: true });
+	symlinkSync(shared, join(claudeSkills, "via-link")); // not a skills directory itself
+	process.env.CLAUDE_CONFIG_DIR = claudeSkills;
+	await start();
+	const made = readlinkSync(link("alpha"));
+	rmSync(join(geminiSkills, "alpha"));
+
+	await start();
+
+	assert.equal(readlinkSync(link("alpha")), made, "the link the first run made, not one replaced by the first of two runs over it");
 });

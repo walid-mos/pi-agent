@@ -1,11 +1,13 @@
 /**
- * claude-skills — gives Claude Code the skills Pi loads, so the two agents share them with Pi as the source of truth.
+ * claude-skills — gives Claude Code and Google Antigravity the skills Pi loads, so the agents share them with Pi as
+ * the source of truth.
  *
  * At every session start (startup, /reload, /new, /resume, /fork), each skill Pi loaded at user scope gets a
- * symbolic link `~/.claude/skills/<name>` to the directory Pi loads it from, and a link with a Pi skill's name is
- * repointed to it. Claude Code reads each skill where Pi keeps it, so an edit reaches both at once. The links it made
- * are recorded in `~/.claude/skills/.pi-links.json`; once Pi no longer loads a skill, its link is removed if it still
- * points where it was made to.
+ * symbolic link to the directory Pi loads it from: `~/.claude/skills/<name>` and `~/.gemini/config/skills/<name>`,
+ * the global skill directories of Claude Code and of Antigravity (App, CLI and IDE), and a link with a Pi skill's
+ * name is repointed to it. Each agent reads each skill where Pi keeps it, so an edit reaches all at once. The links
+ * made in each directory are recorded in its `.pi-links.json`; once Pi no longer loads a skill, its link is removed
+ * if it still points where it was made to.
  *
  * It never deletes or replaces a file or a directory, and never removes a link it did not make: a directory with a Pi
  * skill's name is reported instead. Project skills stay with their project and skills given with `--skill` for one
@@ -13,7 +15,7 @@
  * nothing.
  */
 
-import { lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext, SourceInfo } from "@earendil-works/pi-coding-agent";
@@ -32,10 +34,15 @@ const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 // Hidden, so Claude Code does not take it for a skill.
 const MANIFEST = ".pi-links.json";
 
-/** As Claude Code computes it: CLAUDE_CONFIG_DIR, else ~/.claude. */
-function claudeSkillsDir(): string {
-	return join(resolve(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")), "skills");
-}
+/** Where each agent keeps its user skills, as each one documents it. */
+const AGENT_DIRS: { agent: string; dir: () => string }[] = [
+	// Claude Code: CLAUDE_CONFIG_DIR, else ~/.claude. That setting moves where Claude Code reads, not where Pi linked
+	// before it was set, so both are kept.
+	{ agent: "Claude Code", dir: () => join(resolve(join(homedir(), ".claude")), "skills") },
+	{ agent: "Claude Code", dir: () => join(resolve(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")), "skills") },
+	// Antigravity App, CLI and IDE: the global skills directory, shared by all of them.
+	{ agent: "Antigravity", dir: () => join(homedir(), ".gemini", "config", "skills") },
+];
 
 function loadedSkills(pi: ExtensionAPI): LoadedSkill[] {
 	return pi
@@ -70,6 +77,16 @@ function readManifest(path: string): Manifest {
 }
 
 const pointsAt = (path: string, dir: string) => resolve(dirname(path), readlinkSync(path)) === dir;
+
+/** The directory a skills link leads to, so two links to the same place are one directory. */
+function skillsDirKey(dir: string): string {
+	try {
+		return realpathSync(dir);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return resolve(dir); // made by the mkdir below
+		throw error;
+	}
+}
 
 function mirror(skills: LoadedSkill[], dir: string): Report {
 	const report: Report = { linked: [], removed: [], problems: [] };
@@ -132,19 +149,25 @@ function tell(ctx: ExtensionContext, message: string, level: Level): void {
 export default function (pi: ExtensionAPI) {
 	pi.on("session_start", async (_event, ctx) => {
 		if (process.argv.some((arg) => NO_SKILLS_FLAGS.has(arg))) return;
-		const dir = claudeSkillsDir();
-		let report: Report;
-		try {
-			report = mirror(loadedSkills(pi), dir);
-		} catch (error) {
-			tell(ctx, `could not update ${dir}: ${(error as Error).message}`, "error");
-			return;
+		const seen = new Set<string>();
+		for (const { agent, dir: where } of AGENT_DIRS) {
+			const dir = where();
+			const key = skillsDirKey(dir);
+			if (seen.has(key)) continue; // the same directory through another path
+			seen.add(key);
+			let report: Report;
+			try {
+				report = mirror(loadedSkills(pi), dir);
+			} catch (error) {
+				tell(ctx, `could not update ${dir}: ${(error as Error).message}`, "error");
+				continue;
+			}
+			const changes = [
+				report.linked.length ? `linked ${report.linked.join(", ")}` : "",
+				report.removed.length ? `removed ${report.removed.join(", ")}` : "",
+			].filter(Boolean);
+			if (changes.length) tell(ctx, `${agent} skills: ${changes.join("; ")}`, "info");
+			for (const problem of report.problems) tell(ctx, problem.message, problem.level);
 		}
-		const changes = [
-			report.linked.length ? `linked ${report.linked.join(", ")}` : "",
-			report.removed.length ? `removed ${report.removed.join(", ")}` : "",
-		].filter(Boolean);
-		if (changes.length) tell(ctx, `Claude Code skills: ${changes.join("; ")}`, "info");
-		for (const problem of report.problems) tell(ctx, problem.message, problem.level);
 	});
 }
