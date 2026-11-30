@@ -89,5 +89,14 @@
    "codex/gpt-6.2-sol"
   ],
   "routing": "order"
+ },
+ {
+  "id": "mini",
+  "name": "mini",
+  "members": [
+   "inco/deepseek-v4.1-flash:fast",
+   "inco/glm-5.3-flash:fast"
+  ],
+  "routing": "order"
  }
 ]

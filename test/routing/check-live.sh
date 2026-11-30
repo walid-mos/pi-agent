@@ -11,7 +11,7 @@ trap 'rm -rf "$scratch"' EXIT
 timeout 60 ssh -o BatchMode=yes magpie 'python3 -I -c "
 import json, sys
 d = json.load(open(\"/home/magpie/.config/magpie/providers.json\"))
-retired = {\"read\", \"mini\", \"router-deepseek\", \"router-glm\", \"router-sol\", \"router-opus\", \"router-fable\"}
+retired = {\"read\", \"router-deepseek\", \"router-glm\", \"router-sol\", \"router-opus\", \"router-fable\"}
 if remaining := retired.intersection(g[\"id\"] for g in d[\"groups\"]):
     raise SystemExit(f\"Retired groups still on the gateway: {sorted(remaining)}\")
 ids = {g[\"id\"] for g in json.load(sys.stdin)}

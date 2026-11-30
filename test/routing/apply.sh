@@ -8,7 +8,7 @@ timeout 60 ssh -o BatchMode=yes magpie 'python3 -I -c '\''
 import json, os, pathlib, stat, sys, tempfile
 
 config = pathlib.Path("/home/magpie/.config/magpie/providers.json")
-retired = {"read", "mini", "router-deepseek", "router-glm", "router-sol", "router-opus", "router-fable"}
+retired = {"read", "router-deepseek", "router-glm", "router-sol", "router-opus", "router-fable"}
 groups = {g["id"]: g for g in json.load(sys.stdin)}
 with config.open("rb") as source:
     original = source.read()

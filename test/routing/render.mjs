@@ -30,6 +30,15 @@ const group = {
   effort: pick(g.effort, { Auto: "auto", AsAgent: "agent" }, "effort"),
 };
 
+const miniGroup = () => {
+  const m = policy.mini();
+  return {
+    id: "mini",
+    name: "mini",
+    members: [m.first, ...list(m.rest)].map(policy.ref_of),
+    routing: "order",
+  };
+};
 const modelGroups = primaries.map((primary) => ({
   id: groupId(primary),
   name: groupId(primary),
@@ -37,4 +46,4 @@ const modelGroups = primaries.map((primary) => ({
   routing: "order",
 }));
 
-process.stdout.write(JSON.stringify([group, ...modelGroups], null, 1) + "\n");
+process.stdout.write(JSON.stringify([group, ...modelGroups, miniGroup()], null, 1) + "\n");

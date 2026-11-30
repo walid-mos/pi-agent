@@ -55,6 +55,9 @@ def router() -> Group:
     KeepSession{},
     Auto{}}
 
+def mini() -> Group:
+  Group{Deepseek{}, [Glm{}], [], EachTurn{}, AsAgent{}}
+
 def backups(primary: Model) -> List<&2, Model>:
   match primary:
     case Deepseek{}:

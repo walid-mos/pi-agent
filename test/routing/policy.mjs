@@ -184,6 +184,10 @@ function $router() {
   return {$: "Group", "first": {$: "Sol"}, "rest": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Fable"}, "tail": {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Deepseek"}, "tail": {$: "Nil"}}}}}, "rules": {$: "Con", "head": {$: "When", "intent": {$: "Plan"}, "use": {$: "Fable"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "BigCode"}, "use": {$: "Opus"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "Investigate"}, "use": {$: "Glm"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "SmallCode"}, "use": {$: "Sol"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "Lookup"}, "use": {$: "Deepseek"}}, "tail": {$: "Nil"}}}}}}, "stays": {$: "KeepSession"}, "effort": {$: "Auto"}};
 }
 
+function $mini() {
+  return {$: "Group", "first": {$: "Deepseek"}, "rest": {$: "Con", "head": {$: "Glm"}, "tail": {$: "Nil"}}, "rules": {$: "Nil"}, "stays": {$: "EachTurn"}, "effort": {$: "AsAgent"}};
+}
+
 function $backups(_primary_0) {
   if (_primary_0.$ === "Deepseek") {
     return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
@@ -337,6 +341,7 @@ const $$same = $same;
 const $$find = $find;
 const $$counted = $counted;export default {
   "router": run_lib(() => run_loop($router()), 0),
+  "mini": run_lib(() => run_loop($mini()), 0),
   "backups": run_lib((a0) => run_loop($backups(a0)), 1),
   "intent_sure": run_lib(() => run_loop($intent_sure()), 0),
   "classifiers": run_lib(() => run_loop($classifiers()), 0),
