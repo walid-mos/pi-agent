@@ -9,7 +9,13 @@ const pick = (value, table, what) => {
 
 const g = policy.router();
 const classifiers = list(policy.classifiers());
-const groupId = (model) => `router-${model.$.toLowerCase()}`;
+const groupId = (model) => pick(model, {
+  Deepseek: "quick",
+  Glm: "review",
+  Sol: "write",
+  Opus: "build",
+  Fable: "think",
+}, "model group");
 const primaries = [g.first, ...list(g.rest)];
 const group = {
   id: "router",

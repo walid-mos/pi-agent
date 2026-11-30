@@ -3,33 +3,33 @@
   "id": "router",
   "name": "router",
   "members": [
-   "group/router-sol",
-   "group/router-opus",
-   "group/router-fable",
-   "group/router-glm",
-   "group/router-deepseek"
+   "group/write",
+   "group/build",
+   "group/think",
+   "group/review",
+   "group/quick"
   ],
   "routing": "order",
   "affinity": "session",
   "rules": [
    {
-    "use": "group/router-fable",
+    "use": "group/think",
     "intent": "Plan before any code is written: choose an approach or an architecture, write a plan or a spec, split a project into steps."
    },
    {
-    "use": "group/router-opus",
+    "use": "group/build",
     "intent": "Write or change code for a complex feature: many files or modules, a design still to settle, a new program, a deep refactor."
    },
    {
-    "use": "group/router-glm",
+    "use": "group/review",
     "intent": "Find out why something fails or behaves wrongly, debug it, design or write a state machine, or research a question that takes several steps to pin down."
    },
    {
-    "use": "group/router-sol",
+    "use": "group/write",
     "intent": "Write or change code for a quick feature or a quick fix, in a few places of code that is already understood."
    },
    {
-    "use": "group/router-deepseek",
+    "use": "group/quick",
     "intent": "A question to answer or information to find, with no code to write: what something means, how code or a tool works, where something is, a status, a fact to look up."
    }
   ],
@@ -41,8 +41,8 @@
   "effort": "auto"
  },
  {
-  "id": "router-sol",
-  "name": "router-sol",
+  "id": "write",
+  "name": "write",
   "members": [
    "codex/gpt-6.2-sol",
    "inco/glm-5.3-flash:fast",
@@ -51,8 +51,8 @@
   "routing": "order"
  },
  {
-  "id": "router-opus",
-  "name": "router-opus",
+  "id": "build",
+  "name": "build",
   "members": [
    "claude/claude-opus-5-5",
    "codex/gpt-6.2-sol",
@@ -61,8 +61,8 @@
   "routing": "order"
  },
  {
-  "id": "router-fable",
-  "name": "router-fable",
+  "id": "think",
+  "name": "think",
   "members": [
    "claude/claude-fable-5-2",
    "claude/claude-opus-5-5",
@@ -71,8 +71,8 @@
   "routing": "order"
  },
  {
-  "id": "router-glm",
-  "name": "router-glm",
+  "id": "review",
+  "name": "review",
   "members": [
    "inco/glm-5.3-flash:fast",
    "codex/gpt-6.2-sol",
@@ -81,8 +81,8 @@
   "routing": "order"
  },
  {
-  "id": "router-deepseek",
-  "name": "router-deepseek",
+  "id": "quick",
+  "name": "quick",
   "members": [
    "inco/deepseek-v4.1-flash:fast",
    "inco/glm-5.3-flash:fast",
