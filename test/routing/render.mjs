@@ -9,17 +9,26 @@ const pick = (value, table, what) => {
 
 const g = policy.router();
 const classifiers = list(policy.classifiers());
+const groupId = (model) => `router-${model.$.toLowerCase()}`;
+const primaries = [g.first, ...list(g.rest)];
 const group = {
   id: "router",
   name: "router",
-  members: [g.first, ...list(g.rest)].map(policy.ref_of),
+  members: primaries.map((model) => `group/${groupId(model)}`),
   routing: "order",
   affinity: pick(g.stays, { KeepSession: "session", EachTurn: "turn" }, "stays"),
-  rules: list(g.rules).map((r) => ({ use: policy.ref_of(r.use), intent: policy.text_of(r.intent) })),
+  rules: list(g.rules).map((r) => ({ use: `group/${groupId(r.use)}`, intent: policy.text_of(r.intent) })),
   classifier: classifiers[0],
   classifierMore: classifiers.slice(1),
   intentSure: policy.intent_sure() / 100,
   effort: pick(g.effort, { Auto: "auto", AsAgent: "agent" }, "effort"),
 };
 
-process.stdout.write(JSON.stringify(group, null, 1) + "\n");
+const modelGroups = primaries.map((primary) => ({
+  id: groupId(primary),
+  name: groupId(primary),
+  members: [primary, ...list(policy.backups(primary))].map(policy.ref_of),
+  routing: "order",
+}));
+
+process.stdout.write(JSON.stringify([group, ...modelGroups], null, 1) + "\n");

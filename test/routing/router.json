@@ -1,41 +1,93 @@
-{
- "id": "router",
- "name": "router",
- "members": [
-  "codex/gpt-6.2-sol",
-  "claude/claude-opus-5-5",
-  "claude/claude-fable-5-2",
-  "inco/glm-5.3-flash:fast",
-  "inco/deepseek-v4.1-flash:fast"
- ],
- "routing": "order",
- "affinity": "session",
- "rules": [
-  {
-   "use": "claude/claude-fable-5-2",
-   "intent": "Plan before any code is written: choose an approach or an architecture, write a plan or a spec, split a project into steps."
-  },
-  {
-   "use": "claude/claude-opus-5-5",
-   "intent": "Write or change code for a complex feature: many files or modules, a design still to settle, a new program, a deep refactor."
-  },
-  {
-   "use": "inco/glm-5.3-flash:fast",
-   "intent": "Find out why something fails or behaves wrongly, debug it, design or write a state machine, or research a question that takes several steps to pin down."
-  },
-  {
-   "use": "codex/gpt-6.2-sol",
-   "intent": "Write or change code for a quick feature or a quick fix, in a few places of code that is already understood."
-  },
-  {
-   "use": "inco/deepseek-v4.1-flash:fast",
-   "intent": "A question to answer or information to find, with no code to write: what something means, how code or a tool works, where something is, a status, a fact to look up."
-  }
- ],
- "classifier": "group/decide",
- "classifierMore": [
-  "inco/deepseek-v4.1-flash:fast"
- ],
- "intentSure": 0.6,
- "effort": "auto"
-}
+[
+ {
+  "id": "router",
+  "name": "router",
+  "members": [
+   "group/router-sol",
+   "group/router-opus",
+   "group/router-fable",
+   "group/router-glm",
+   "group/router-deepseek"
+  ],
+  "routing": "order",
+  "affinity": "session",
+  "rules": [
+   {
+    "use": "group/router-fable",
+    "intent": "Plan before any code is written: choose an approach or an architecture, write a plan or a spec, split a project into steps."
+   },
+   {
+    "use": "group/router-opus",
+    "intent": "Write or change code for a complex feature: many files or modules, a design still to settle, a new program, a deep refactor."
+   },
+   {
+    "use": "group/router-glm",
+    "intent": "Find out why something fails or behaves wrongly, debug it, design or write a state machine, or research a question that takes several steps to pin down."
+   },
+   {
+    "use": "group/router-sol",
+    "intent": "Write or change code for a quick feature or a quick fix, in a few places of code that is already understood."
+   },
+   {
+    "use": "group/router-deepseek",
+    "intent": "A question to answer or information to find, with no code to write: what something means, how code or a tool works, where something is, a status, a fact to look up."
+   }
+  ],
+  "classifier": "group/decide",
+  "classifierMore": [
+   "inco/deepseek-v4.1-flash:fast"
+  ],
+  "intentSure": 0.6,
+  "effort": "auto"
+ },
+ {
+  "id": "router-sol",
+  "name": "router-sol",
+  "members": [
+   "codex/gpt-6.2-sol",
+   "inco/glm-5.3-flash:fast",
+   "claude/claude-opus-5-5"
+  ],
+  "routing": "order"
+ },
+ {
+  "id": "router-opus",
+  "name": "router-opus",
+  "members": [
+   "claude/claude-opus-5-5",
+   "codex/gpt-6.2-sol",
+   "claude/claude-fable-5-2"
+  ],
+  "routing": "order"
+ },
+ {
+  "id": "router-fable",
+  "name": "router-fable",
+  "members": [
+   "claude/claude-fable-5-2",
+   "claude/claude-opus-5-5",
+   "codex/gpt-6.2-sol"
+  ],
+  "routing": "order"
+ },
+ {
+  "id": "router-glm",
+  "name": "router-glm",
+  "members": [
+   "inco/glm-5.3-flash:fast",
+   "codex/gpt-6.2-sol",
+   "claude/claude-opus-5-5"
+  ],
+  "routing": "order"
+ },
+ {
+  "id": "router-deepseek",
+  "name": "router-deepseek",
+  "members": [
+   "inco/deepseek-v4.1-flash:fast",
+   "inco/glm-5.3-flash:fast",
+   "codex/gpt-6.2-sol"
+  ],
+  "routing": "order"
+ }
+]

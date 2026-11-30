@@ -1,5 +1,5 @@
 #!/bin/sh
-# Replace the router and retire the groups it supersedes in one file update.
+# Replace the router and its model groups in one file update.
 set -eu
 cd "$(dirname "$0")"
 sh ./check-policy.sh
@@ -9,12 +9,12 @@ import json, os, pathlib, stat, sys, tempfile
 
 config = pathlib.Path("/home/magpie/.config/magpie/providers.json")
 retired = {"build", "think", "write", "review", "quick", "read", "mini"}
-router = json.load(sys.stdin)
+groups = {g["id"]: g for g in json.load(sys.stdin)}
 with config.open("rb") as source:
     original = source.read()
     metadata = os.fstat(source.fileno())
 settings = json.loads(original)
-if router["id"] != "router" or sum(g["id"] == "router" for g in settings["groups"]) != 1:
+if "router" not in groups or sum(g["id"] == "router" for g in settings["groups"]) != 1:
     sys.exit("Expected one existing group/router")
 
 def references(value):
@@ -26,7 +26,7 @@ def references(value):
         return references(list(value.values()))
     return set()
 
-settings["groups"] = [router if g["id"] == "router" else g for g in settings["groups"] if g["id"] not in retired]
+settings["groups"] = [g for g in settings["groups"] if g["id"] not in retired and g["id"] not in groups] + list(groups.values())
 if dangling := references(settings):
     sys.exit(f"Retired groups are still referenced: {sorted(dangling)}")
 if settings == json.loads(original):

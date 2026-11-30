@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compare group/router on the Magpie gateway (ssh host magpie) with router.json, then replay Pi's turns logged since
+# Compare the router and its model groups with router.json, then replay Pi's turns logged since
 # providers.json last changed through the proven route(): a mismatch means Magpie does not behave as policy.bend
 # models it.
 set -eu
@@ -9,23 +9,24 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
 timeout 60 ssh -o BatchMode=yes magpie 'python3 -I -c "
-import json
+import json, sys
 d = json.load(open(\"/home/magpie/.config/magpie/providers.json\"))
 retired = {\"build\", \"think\", \"write\", \"review\", \"quick\", \"read\", \"mini\"}
 if remaining := retired.intersection(g[\"id\"] for g in d[\"groups\"]):
     raise SystemExit(f\"Retired groups still on the gateway: {sorted(remaining)}\")
-print(json.dumps(next(g for g in d[\"groups\"] if g[\"id\"] == \"router\")))
-"' > "$scratch/live.json"
+ids = {g[\"id\"] for g in json.load(sys.stdin)}
+print(json.dumps([g for g in d[\"groups\"] if g[\"id\"] in ids]))
+"' < router.json > "$scratch/live.json"
 node --input-type=module - "$scratch/live.json" router.json <<'EOF'
 import fs from "node:fs";
 const sorted = (x) => Array.isArray(x) ? x.map(sorted)
   : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted(x[k])])) : x;
 const [live, want] = process.argv.slice(2).map((f) => JSON.stringify(sorted(JSON.parse(fs.readFileSync(f, "utf8"))), null, 1));
 if (live !== want) {
-  console.error("group/router on the gateway differs from router.json.\n--- gateway\n" + live + "\n--- router.json\n" + want);
+  console.error("Router groups on the gateway differ from router.json.\n--- gateway\n" + live + "\n--- router.json\n" + want);
   process.exit(1);
 }
-console.log("group/router on the gateway is router.json");
+console.log("Router groups on the gateway match router.json");
 EOF
 
 timeout 180 ssh -o BatchMode=yes magpie 'python3 -I -c "

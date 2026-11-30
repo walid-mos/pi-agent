@@ -109,5 +109,19 @@ law every_model_a_member_once:
   for model: Policy.Model
   {members_naming(members_of(Policy.router()), model) == 1n : Nat}
 
+def distinct_models(+primary: Policy.Model, +a: Policy.Model, +b: Policy.Model) -> Bool:
+  Bool.not(Bool.or(same_model(primary, a), Bool.or(same_model(primary, b), same_model(a, b))))
+
+def has_distinct_backups(primary: Policy.Model, backups: List<&2, Policy.Model>) -> Bool:
+  match backups:
+    case Con{a, Con{b, Nil{}}}:
+      distinct_models(primary, a, b)
+    case _:
+      False{}
+
+law every_primary_has_two_distinct_backups:
+  for primary: Policy.Model
+  {has_distinct_backups(primary, Policy.backups(primary)) == True{} : Bool}
+
 law magpie_picks_the_reasoning:
   {effort_of(Policy.router()) == Policy.Auto{} : Policy.Effort}

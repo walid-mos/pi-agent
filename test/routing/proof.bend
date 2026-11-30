@@ -55,5 +55,18 @@ def Laws.every_model_a_member_once(model):
     case Policy.Fable{}:
       {==}
 
+def Laws.every_primary_has_two_distinct_backups(primary):
+  match primary:
+    case Policy.Deepseek{}:
+      {==}
+    case Policy.Glm{}:
+      {==}
+    case Policy.Sol{}:
+      {==}
+    case Policy.Opus{}:
+      {==}
+    case Policy.Fable{}:
+      {==}
+
 def Laws.magpie_picks_the_reasoning():
   {==}

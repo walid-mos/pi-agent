@@ -184,6 +184,20 @@ function $router() {
   return {$: "Group", "first": {$: "Sol"}, "rest": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Fable"}, "tail": {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Deepseek"}, "tail": {$: "Nil"}}}}}, "rules": {$: "Con", "head": {$: "When", "intent": {$: "Plan"}, "use": {$: "Fable"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "BigCode"}, "use": {$: "Opus"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "Investigate"}, "use": {$: "Glm"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "SmallCode"}, "use": {$: "Sol"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "Lookup"}, "use": {$: "Deepseek"}}, "tail": {$: "Nil"}}}}}}, "stays": {$: "KeepSession"}, "effort": {$: "Auto"}};
 }
 
+function $backups(_primary_0) {
+  if (_primary_0.$ === "Deepseek") {
+    return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
+  } else if (_primary_0.$ === "Glm") {
+    return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
+  } else if (_primary_0.$ === "Sol") {
+    return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
+  } else if (_primary_0.$ === "Opus") {
+    return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Fable"}, "tail": {$: "Nil"}}};
+  } else {
+    return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
+  }
+}
+
 function $intent_sure() {
   return 60;
 }
@@ -323,6 +337,7 @@ const $$same = $same;
 const $$find = $find;
 const $$counted = $counted;export default {
   "router": run_lib(() => run_loop($router()), 0),
+  "backups": run_lib((a0) => run_loop($backups(a0)), 1),
   "intent_sure": run_lib(() => run_loop($intent_sure()), 0),
   "classifiers": run_lib(() => run_loop($classifiers()), 0),
   "ref_of": run_lib((a0) => str_out(run_loop($ref_of(a0))), 1),

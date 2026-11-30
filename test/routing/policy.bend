@@ -1,7 +1,7 @@
 import Base
 
-# The models group/router sends turns to. A rule's target is one of them, never another group, so a turn is
-# classified once; and none of them carries a reasoning level, so Magpie's own pick (effort=auto) applies.
+# The primary models selected by group/router. Each primary has an ordered group of backup models.
+# Only the root classifies turns and sets reasoning effort.
 type Model is Data:
   Deepseek{}
   Glm{}
@@ -43,7 +43,7 @@ type Effort is Data:
 type When is Data:
   When{intent: Intent, use: Model}
 
-# first and rest: the members in failover order, never empty; first takes a fresh session's unclaimed turn.
+# first and rest order the primary models' groups. The first group takes a fresh session's unclaimed turn.
 type Group is Data:
   Group{first: Model, rest: List<&2, Model>, rules: List<&2, When>, stays: Stays, effort: Effort}
 
@@ -54,6 +54,19 @@ def router() -> Group:
     [When{Plan{}, Fable{}}, When{BigCode{}, Opus{}}, When{Investigate{}, Glm{}}, When{SmallCode{}, Sol{}}, When{Lookup{}, Deepseek{}}],
     KeepSession{},
     Auto{}}
+
+def backups(primary: Model) -> List<&2, Model>:
+  match primary:
+    case Deepseek{}:
+      [Glm{}, Sol{}]
+    case Glm{}:
+      [Sol{}, Opus{}]
+    case Sol{}:
+      [Glm{}, Opus{}]
+    case Opus{}:
+      [Sol{}, Fable{}]
+    case Fable{}:
+      [Opus{}, Sol{}]
 
 # Percent: an intent counts when the classifier is at least this sure.
 def intent_sure() -> Nat:
