@@ -25,6 +25,12 @@ as the default kept in the machine-local `checkpoint.json`, it replaces older co
 reserve set in `settings.json` would lower the highest ceiling `/ceiling` offers. How it works is in the header of
 `extensions/checkpoint/index.ts`.
 
+The decision to reuse a background checkpoint runs the JavaScript emitted from `proofs/checkpoint/policy.bend`.
+After changing the policy, regenerate `policy.mjs` with `bend policy.bend -o policy.mjs` in that directory.
+Run `sh proofs/checkpoint/check-policy.sh` from the repository root with Bend and its verdict kernel available to
+check the laws and compare the checked-in module byte for byte with the compiler output. The generated runtime's
+license is in `proofs/checkpoint/bend-license.txt`.
+
 ## Browser MCP servers
 
 `mcp.json` puts its browser servers on one shared Chromium: `e2e` acts on pages, `chrome` (chrome-devtools-mcp) only
