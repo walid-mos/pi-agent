@@ -1,0 +1,55 @@
+#!/bin/sh
+# Replace the router and retire the groups it supersedes in one file update.
+set -eu
+cd "$(dirname "$0")"
+sh ./check-policy.sh
+
+timeout 60 ssh -o BatchMode=yes magpie 'python3 -I -c '\''
+import json, os, pathlib, stat, sys, tempfile
+
+config = pathlib.Path("/home/magpie/.config/magpie/providers.json")
+retired = {"build", "think", "write", "review", "quick", "read", "mini"}
+router = json.load(sys.stdin)
+with config.open("rb") as source:
+    original = source.read()
+    metadata = os.fstat(source.fileno())
+settings = json.loads(original)
+if router["id"] != "router" or sum(g["id"] == "router" for g in settings["groups"]) != 1:
+    sys.exit("Expected one existing group/router")
+
+def references(value):
+    if isinstance(value, str):
+        return {v for v in value.split(",") if v.strip().removeprefix("group/") in retired and v.strip().startswith("group/")}
+    if isinstance(value, list):
+        return set().union(*(references(v) for v in value))
+    if isinstance(value, dict):
+        return references(list(value.values()))
+    return set()
+
+settings["groups"] = [router if g["id"] == "router" else g for g in settings["groups"] if g["id"] not in retired]
+if dangling := references(settings):
+    sys.exit(f"Retired groups are still referenced: {sorted(dangling)}")
+if settings == json.loads(original):
+    sys.exit(0)
+
+def write_private(directory, prefix, contents):
+    with tempfile.NamedTemporaryFile(dir=directory, prefix=prefix, delete=False) as file:
+        os.fchown(file.fileno(), metadata.st_uid, metadata.st_gid)
+        os.fchmod(file.fileno(), stat.S_IMODE(metadata.st_mode))
+        file.write(contents)
+        file.flush()
+        os.fsync(file.fileno())
+        return pathlib.Path(file.name)
+
+backup = write_private(config.parent / "backups", "providers.json.before-router-", original)
+if backup.read_bytes() != original:
+    sys.exit("Could not verify the backup")
+replacement = write_private(config.parent, ".providers.router-", (json.dumps(settings, ensure_ascii=False, indent=2) + "\n").encode())
+try:
+    if config.read_bytes() != original:
+        sys.exit("providers.json changed concurrently")
+    replacement.replace(config)
+finally:
+    replacement.unlink(missing_ok=True)
+print(f"Previous configuration saved to {backup}")
+'\''' < router.json

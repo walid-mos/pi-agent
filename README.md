@@ -16,6 +16,13 @@ it with a key command, so it is never written to a file: `pi-magpie-key MAGPIE_K
 copies it from Infisical and writes that command, on a new machine and after every rotation. Pi caches a key command
 that fails or times out, so that command must not depend on the network.
 
+Edit the router policy in `test/routing/policy.bend` and its contract in `test/routing/laws.bend`. From that directory,
+regenerate `policy.mjs` with `bend policy.bend -o policy.mjs` and `router.json` with `node render.mjs > router.json`.
+Run `sh check-policy.sh` to verify the laws and generated files. `sh apply.sh` backs up the gateway configuration
+and replaces the router in place. `sh check-live.sh` checks for drift and compares logged Pi turns with the decisions
+predicted by the policy. The replay uses the classifier's logged answers as input.
+The runtime Bend generates into `policy.mjs` carries the license in `proofs/checkpoint/bend-license.txt`.
+
 ## Compaction
 
 `extensions/checkpoint` replaces Pi's compaction. Past a context ceiling chosen with `/ceiling`, for one session or
