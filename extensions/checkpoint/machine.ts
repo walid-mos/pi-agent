@@ -25,6 +25,7 @@ import type {
 	TurnEndEventResult,
 } from "@earendil-works/pi-coding-agent";
 
+import heldPolicy from "../../proofs/checkpoint/policy.mjs";
 import { type Checkpoint, CheckpointError, buildCheckpoint, stillApplies, tokensAfter, tooLittleToReplace } from "./checkpoint.ts";
 import { formatTokens, piReserveTokens, readSettings, type Settings, type Thresholds, thresholdsFor } from "./config.ts";
 import { pruneBatch } from "./prune.ts";
@@ -309,13 +310,14 @@ export class Machine {
 	private applyWhileIdle(ctx: ExtensionContext, reason: string): void {
 		this.clearIdleTimer();
 		if (this.phase.kind !== "ready" || !ctx.isIdle()) return;
-		const stale = stillApplies(this.phase.checkpoint, ctx.sessionManager.getBranch());
-		if (stale) {
-			this.to({ kind: "growing" });
-			ctx.ui.notify(`Held checkpoint discarded: ${stale}.`, "warning");
+		const thresholds = this.thresholds(ctx);
+		if (!thresholds) return;
+		const checkpoint = this.phase.checkpoint;
+		const why = this.heldRejection(ctx, checkpoint, ctx.getContextUsage()?.tokens ?? undefined, thresholds, false);
+		if (why) {
+			this.discardHeld(ctx, why);
 			return;
 		}
-		const checkpoint = this.phase.checkpoint;
 		this.to({ kind: "applying", checkpoint });
 		ctx.ui.notify(`Applying the held checkpoint: ${reason}.`, "info");
 		ctx.compact({
@@ -329,6 +331,24 @@ export class Machine {
 		});
 	}
 
+	private heldRejection(ctx: ExtensionContext, checkpoint: Checkpoint, tokens: number | undefined, thresholds: Thresholds, overflow: boolean): string | undefined {
+		const stale = stillApplies(checkpoint, ctx.sessionManager.getBranch());
+		const after = stale || overflow || tokens === undefined
+			? undefined
+			: tokensAfter(checkpoint, ctx.sessionManager.buildSessionProjection(), tokens);
+		const knownSize = after !== undefined && Number.isSafeInteger(after) && after >= 0;
+		if (heldPolicy.accept(stale === undefined, overflow, knownSize, knownSize ? after : 0, thresholds.summary)) return undefined;
+		if (stale) return stale;
+		if (overflow) return "the context overflowed the model, so a smaller checkpoint is needed";
+		if (!knownSize) return "the context size after applying it could not be estimated";
+		return `the context after it would be about ${formatTokens(after)}, at or above the ${formatTokens(thresholds.summary)} background threshold`;
+	}
+
+	private discardHeld(ctx: ExtensionContext, why: string): void {
+		this.to({ kind: "growing" });
+		ctx.ui.notify(`Held checkpoint discarded: ${why}.`, "warning");
+	}
+
 	/** The checkpoint to commit now: the held one if it still applies, else the running job's, else one built now. */
 	private async obtain(
 		ctx: ExtensionContext,
@@ -340,28 +360,16 @@ export class Machine {
 	): Promise<Checkpoint | undefined> {
 		if (this.phase.kind === "ready") {
 			const held = this.phase.checkpoint;
-			const stale = stillApplies(held, ctx.sessionManager.getBranch());
-			// Everything added since the build stays verbatim after the checkpoint: one that would leave the context past
-			// the background threshold is replaced by a fresh one, whose tail starts later.
-			const after = stale ? undefined : tokensAfter(held, ctx.sessionManager.buildSessionProjection(), tokens);
-			const why =
-				stale ??
-				(mode === "overflow"
-					? "the context overflowed the model, so a smaller one is needed"
-					: after === undefined
-						? "its first kept entry is not in the context"
-						: after >= thresholds.summary
-							? `the context after it would be about ${formatTokens(after)}, past the ${formatTokens(thresholds.summary)} background threshold`
-							: undefined);
+			const why = this.heldRejection(ctx, held, tokens, thresholds, mode === "overflow");
 			if (!why) return held;
-			ctx.ui.notify(`Held checkpoint discarded: ${why}.`, "warning");
-			this.to({ kind: "growing" });
+			this.discardHeld(ctx, why);
 		}
+		const precomputing = this.phase.kind === "precomputing" && mode !== "overflow" ? this.phase.job : undefined;
 		let job: Job;
 		if (this.phase.kind === "building") {
 			job = this.phase.job;
-		} else if (this.phase.kind === "precomputing" && mode !== "overflow") {
-			job = this.phase.job;
+		} else if (precomputing) {
+			job = precomputing;
 			ctx.ui.notify("Context at the ceiling: waiting for the checkpoint being written.", "info");
 		} else {
 			// Nothing is broken when there is too little to replace, so no failure counts: the turn goes on, and pruning or
@@ -379,6 +387,12 @@ export class Machine {
 		const outcome = await job.done;
 		if (this.phase.kind !== "building" || this.phase.job !== job) return undefined; // superseded (session replaced)
 		if (outcome.ok) {
+			if (precomputing) {
+				const why = this.heldRejection(ctx, outcome.checkpoint, tokens, thresholds, false);
+				if (!why) return outcome.checkpoint;
+				this.discardHeld(ctx, why);
+				return this.obtain(ctx, tokens, thresholds, mode, customInstructions, signal);
+			}
 			const stale = stillApplies(outcome.checkpoint, ctx.sessionManager.getBranch());
 			if (!stale) return outcome.checkpoint;
 			this.to({ kind: "growing" });
