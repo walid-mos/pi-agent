@@ -185,7 +185,7 @@ function $router() {
 }
 
 function $mini() {
-  return {$: "Group", "first": {$: "Deepseek"}, "rest": {$: "Con", "head": {$: "Glm"}, "tail": {$: "Nil"}}, "rules": {$: "Nil"}, "stays": {$: "EachTurn"}, "effort": {$: "AsAgent"}};
+  return {$: "Group", "first": {$: "Luna"}, "rest": {$: "Con", "head": {$: "Deepseek"}, "tail": {$: "Nil"}}, "rules": {$: "Nil"}, "stays": {$: "EachTurn"}, "effort": {$: "AsAgent"}};
 }
 
 function $backups(_primary_0) {
@@ -197,8 +197,10 @@ function $backups(_primary_0) {
     return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
   } else if (_primary_0.$ === "Opus") {
     return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Fable"}, "tail": {$: "Nil"}}};
-  } else {
+  } else if (_primary_0.$ === "Fable") {
     return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
+  } else {
+    return {$: "Con", "head": {$: "Deepseek"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
   }
 }
 
@@ -219,8 +221,10 @@ function $ref_of(_m_0) {
     return "codex/gpt-6.2-sol";
   } else if (_m_0.$ === "Opus") {
     return "claude/claude-opus-5-5";
-  } else {
+  } else if (_m_0.$ === "Fable") {
     return "claude/claude-fable-5-2";
+  } else {
+    return "codex/gpt-6-luna";
   }
 }
 

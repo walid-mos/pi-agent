@@ -42,7 +42,7 @@ def Laws.one_rule_per_intent(intent):
     case Policy.Plan{}:
       {==}
 
-def Laws.every_model_a_member_once(model):
+def Laws.every_router_model_in_one_group(model):
   match model:
     case Policy.Deepseek{}:
       {==}
@@ -53,6 +53,8 @@ def Laws.every_model_a_member_once(model):
     case Policy.Opus{}:
       {==}
     case Policy.Fable{}:
+      {==}
+    case Policy.Luna{}:
       {==}
 
 def Laws.every_primary_has_two_distinct_backups(primary):
@@ -66,6 +68,8 @@ def Laws.every_primary_has_two_distinct_backups(primary):
     case Policy.Opus{}:
       {==}
     case Policy.Fable{}:
+      {==}
+    case Policy.Luna{}:
       {==}
 
 def Laws.magpie_picks_the_reasoning():

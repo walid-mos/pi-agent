@@ -8,6 +8,7 @@ type Model is Data:
   Sol{}
   Opus{}
   Fable{}
+  Luna{}
 
 # What the user's message asks for, as the classifier names it.
 type Intent is Data:
@@ -56,7 +57,7 @@ def router() -> Group:
     Auto{}}
 
 def mini() -> Group:
-  Group{Deepseek{}, [Glm{}], [], EachTurn{}, AsAgent{}}
+  Group{Luna{}, [Deepseek{}], [], EachTurn{}, AsAgent{}}
 
 def backups(primary: Model) -> List<&2, Model>:
   match primary:
@@ -70,6 +71,8 @@ def backups(primary: Model) -> List<&2, Model>:
       [Sol{}, Fable{}]
     case Fable{}:
       [Opus{}, Sol{}]
+    case Luna{}:
+      [Deepseek{}, Sol{}]
 
 # Percent: an intent counts when the classifier is at least this sure.
 def intent_sure() -> Nat:
@@ -91,6 +94,8 @@ def ref_of(m: Model) -> String:
       "claude/claude-opus-5-5"
     case Fable{}:
       "claude/claude-fable-5-2"
+    case Luna{}:
+      "codex/gpt-6-luna"
 
 def text_of(i: Intent) -> String:
   match i:

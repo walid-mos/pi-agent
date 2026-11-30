@@ -76,6 +76,8 @@ def same_model(a: Policy.Model, b: Policy.Model) -> Bool:
       True{}
     case Policy.Fable{} Policy.Fable{}:
       True{}
+    case Policy.Luna{} Policy.Luna{}:
+      True{}
     case _ _:
       False{}
 
@@ -105,9 +107,17 @@ law one_rule_per_intent:
   for intent: Policy.Intent
   {rules_naming(rules_of(Policy.router()), intent) == 1n : Nat}
 
-law every_model_a_member_once:
+# Per intent group, and once for Luna, which serves `mini` alone.
+def expected_members(model: Policy.Model) -> Nat:
+  match model:
+    case Policy.Luna{}:
+      0n
+    case _:
+      1n
+
+law every_router_model_in_one_group:
   for model: Policy.Model
-  {members_naming(members_of(Policy.router()), model) == 1n : Nat}
+  {members_naming(members_of(Policy.router()), model) == expected_members(model) : Nat}
 
 def distinct_models(+primary: Policy.Model, +a: Policy.Model, +b: Policy.Model) -> Bool:
   Bool.not(Bool.or(same_model(primary, a), Bool.or(same_model(primary, b), same_model(a, b))))
