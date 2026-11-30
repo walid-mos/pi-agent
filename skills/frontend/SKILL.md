@@ -72,10 +72,18 @@ In a project with a bundler, every component of a web interface is styled with S
 
 - Global CSS holds only the design tokens as custom properties, the reset and the element defaults, in the one CSS
   entry point that StyleX appends its output to. A component never gets a stylesheet of its own.
+- No global rule stays outside a CSS layer: every global stylesheet except the tokens' custom properties is imported
+  into a layer (`@import "./base.css" layer(base);`), and StyleX's plugin gets
+  `useCSSLayers: { before: ["base"], prefix: "stylex" }` so that its own layers come after it. CSS outside any
+  layer beats every layer, so an element default left there (`button { color: inherit }`) silently overrides a
+  component's StyleX style: we got a button whose text had the colour of its background.
 - A style reads a token through its custom property (`'var(--nn-action)'` in a `stylex.create` call), never its
   value, so that the theme and the project's changes to its tokens still reach it.
-- In Astro, a component with styles is a `.tsx` component styled with StyleX. Rendered without a `client:`
-  directive, Astro turns it into HTML at build time and sends no JavaScript for it, so the page stays static.
+- In Astro, a static component is an `.astro` file, and its styles are a `stylex.create` call exported from a
+  `<Component>.styles.ts` beside it, applied with `{...stylex.attrs(styles.card)}`. Never write `stylex.create` in
+  an `.astro` file, where StyleX's plugin does not compile it and the build fails, and never use Astro's `<style>`
+  block, which is a stylesheet per component. Only an interactive part is a `.tsx` island, styled with
+  `stylex.props`.
 - A vendored component's Tailwind classes or stylesheet are rewritten in StyleX before committing, as its Radix
   primitives are rewritten on Base UI.
 - A standalone HTML file or an HTML artifact has no build step to compile StyleX: it is styled in plain CSS.
