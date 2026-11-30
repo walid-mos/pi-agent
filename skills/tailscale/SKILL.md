@@ -1,6 +1,6 @@
 ---
 name: tailscale
-description: Our rules for administering the user's tailnet through the Tailscale API - policy (ACL) changes with ETag and built-in tests, tag conventions, one-time tagged auth keys, device tags and key expiry, SSH host aliases. Use when adding a machine or service to the tailnet, changing who can reach what, creating an auth key, retagging a device, or debugging tailnet access.
+description: Our rules for administering the user's tailnet through the Tailscale API - policy (ACL) changes with ETag and built-in tests, tag conventions, one-time tagged auth keys, second HTTPS service on an existing host, device tags and key expiry, SSH host aliases. Use when adding a machine or service to the tailnet, exposing a service on its own hostname, changing who can reach what, creating an auth key, retagging a device, or debugging tailnet access.
 ---
 
 # Tailscale: administering the tailnet
@@ -81,6 +81,24 @@ Someone (maybe an earlier run of yours) changed the policy since your GET.
   for a user-owned device that must stay up, `POST device/<id>/key` with `{"keyExpiryDisabled": true}`.
 - Rename the machine on the device itself (`tailscale set --hostname=...`); the MagicDNS name and the `tailscale serve`
   certificate follow.
+
+## Second HTTPS service on an existing host
+
+MagicDNS and its TLS certificates allow only single-label names (`<name>.<tailnet>.ts.net`, never nested subdomains).
+When a service must run on an existing host (for example to read its local files) and needs its own port-443 hostname
+under the same role tag, run a second `tailscaled` unit in userspace networking on that host rather than adding
+Tailscale Services (`svc:`) rules to the ACL policy or asking the user to define a service in the admin console:
+
+- Give it its own state directory, socket and ephemeral port
+  (`--tun=userspace-networking --statedir=/var/lib/tailscale-<name> --socket=/run/tailscale-<name>/tailscaled.sock --port=0`)
+  so it never collides with the host's primary `tailscaled` or `tailscale0` interface.
+- Join with a one-time pre-authorized auth key carrying the existing role tag (`scripts/create-auth-key.sh`), pass
+  `--hostname=<name> --accept-dns=false`, and expose the local port with
+  `tailscale --socket=/run/tailscale-<name>/tailscaled.sock serve --bg --https=443 http://127.0.0.1:<port>`.
+- No ACL change and no new tag are needed because the existing role tag's rules already cover the new node; complete
+  the post-join checks under **Auth keys** above.
+- Use an extra port on the host's primary `tailscaled` (`tailscale serve --bg --https=<port> ...`) only when a
+  port-443 hostname is not needed.
 
 ## SSH over the tailnet
 
