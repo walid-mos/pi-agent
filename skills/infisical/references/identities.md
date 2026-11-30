@@ -35,6 +35,10 @@ Copies outside Infisical: `core:/homelab/magpie/MAGPIE_KEY_<machine>` sits in th
 `pi-magpie`), because Pi cannot wait on the network for its key. After a rotation, run `pi-magpie-key
 MAGPIE_KEY_<machine>` on that Mac.
 
+`core:/tools/inco-console/INCO_CONSOLE_SESSION` (the signed-in session of the Inco console, not a login) sits in each
+Mac's login Keychain (item `herdr-usage-inco`), because the Herdr App's `usage` mod reads the console every few
+minutes. `~/.config/herdr-app/mods/usage/inco.mjs` makes and refreshes the copy by itself; its header says when.
+
 ## Create a Universal Auth identity (API, user session)
 
 The CLI has no identity commands; use the API of the instance with the user's session token passed through a file
