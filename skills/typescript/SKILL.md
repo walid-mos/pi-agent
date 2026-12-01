@@ -13,7 +13,7 @@ run time, far from its cause. Each has a replacement below. When none fits, the 
 | Tempted to write | Write |
 |---|---|
 | `any` for a value whose shape is unknown | `unknown`, narrowed before use |
-| `any` or `as T` on data from outside the program (`JSON.parse`, a response, storage, form data, an environment variable) | a schema of the project's validation library (Valibot in ours) that parses the value, with the type inferred from the schema so that the two cannot drift. Never a hand-written type guard for an object's shape: nothing checks the guard |
+| `any` or `as T` on data from outside the program (`JSON.parse`, a response, storage, form data, an environment variable) | a schema of the project's validation library that parses the value, with the type inferred from the schema so that the two cannot drift. Never a hand-written type guard for an object's shape: nothing checks the guard |
 | `as T` on a literal | `satisfies T`, which checks the shape and keeps the narrow type; `as const` stays allowed |
 | `as T` to pick one member of a union | a check that narrows: the discriminant, `in`, `instanceof`, `typeof` |
 | `as HTMLInputElement` on a queried element | `if (!(element instanceof HTMLInputElement)) throw ...` |
