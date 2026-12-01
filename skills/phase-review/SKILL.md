@@ -19,6 +19,9 @@ a terminal started as the `herdr` skill says.
   uncommitted changes when it ends. Its edits mixed with yours cannot be told apart afterwards.
 - Phases in different repositories do not depend on each other: start their reviewers together, and start the next
   phase while they run.
+- One reviewer per pass, never a second one stacked on the first to find more: what a reviewer misses is fixed in
+  what it is told. A further round on the same phase is given the earlier round's findings and what was done about
+  each, so that it builds on them instead of starting over.
 
 ## What the reviewer is given
 
@@ -36,3 +39,6 @@ a terminal started as the `herdr` skill says.
 - The user is asked only about a finding that needs their decision: say in one or two plain sentences what goes
   wrong, in which real situation, and what you recommend. A finding that needs a situation the user's setup never
   meets is dropped, not reported.
+- A bug that a review let through, and that the diff would have shown, becomes one line of the repository's
+  own rules, in the file its agents and its reviewer load: what in a diff calls for the check, and the check. When adding one, delete the lines that no longer
+  find anything: review rules only grow unless they are pruned.
