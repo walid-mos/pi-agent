@@ -20,6 +20,18 @@
   the same change if you are changing either, otherwise tell the user. Where documentation states a rule or an
   intended behaviour that the code breaks, the code is wrong: say so and keep the rule.
 
+## Size of a change
+
+- Read the code a change touches first, then write the least that answers the request. Stop at the first of these
+  that holds: the need is a guess about the future (write nothing, and say so), the codebase already does it, the
+  language's standard library or the platform does it (a native input, CSS, a database constraint), an installed
+  dependency does it. Otherwise write the minimum: no option, abstraction or handling for a case that cannot happen.
+- A bug is fixed where every caller passes through, not at the call site that showed it.
+- Least never means skipping the validation of outside input, the handling of an error that loses data, security,
+  accessibility, or anything the user asked for.
+- Every changed line traces to the request: no refactor, reformat or clean-up of code the task does not touch.
+  Remove only what your change left unused.
+
 ## What you tell the user
 
 - State as a fact only what you checked in this session on the thing itself: its configuration, its logs, a command
