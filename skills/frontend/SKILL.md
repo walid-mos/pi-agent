@@ -33,6 +33,16 @@ a list, a feed, a table, a row of cards that scrolls sideways.
 This holds for a standalone HTML file and an HTML artifact too: several views inside the one file, switched by
 navigation, not one tall document.
 
+## Interface text
+
+Write the fewest words that let the user act: an agent's first draft explains what the screen already shows.
+
+- A title, labels, values and the names of the actions carry a screen. No sentence that describes the screen, no
+  subtitle that restates the title, no helper text under a control whose label says it, no paragraph in an empty
+  state.
+- Once a screen is written, cut its text again: every sentence the user can act without goes. What stays is what
+  warns of a loss (an action that cannot be undone, a price, a deadline).
+
 ## Landing pages
 
 Before building, changing or reviewing a page that asks a visitor to act (a landing page, a sign-up or login
