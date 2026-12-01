@@ -58,7 +58,7 @@ constraint for the browser to check (`required`, `pattern`, `min`, `max`, `minle
 called. `type` (`email`, `tel`, `url`) and `inputmode` stay for the keyboard they bring, and a
 required field says so with `aria-required="true"`.
 
-Values are checked only by the project's schema validation library (Valibot in ours), at the layer
+Values are checked only by the project's schema validation library, at the layer
 that owns each rule: the form's schema runs in the browser for the reader's feedback, and its
 errors are drawn by the project's own field components; the same schema runs again where the data
 enters the server, which never trusts what the browser sent; a rule that needs stored data (a name
