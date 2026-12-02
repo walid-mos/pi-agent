@@ -40,10 +40,9 @@ repository must work the same for anyone who does not have it.
 
 - Do not create or fill a `.env`, or any other file of the working tree, with a secret. If a `.env` already holds
   values, leave it unread and tell the user, who decides whether it moves to the vault.
-- A repository has its own vault: one vault per project, with the environments `dev`, `prod` and, when the project has
-  a real staging, `staging`, and every secret at
-  the root, in no folder. The environment holds every variable a development machine needs to run the repository,
-  plain settings included, so that one command gives a complete environment.
+- A repository has its own vault, with every secret at the root. The local development environment holds every
+  variable a development machine needs to run the repository, plain settings included, so that one command gives
+  a complete environment.
 - The vault is named by the repository's domain skill, or by its `AGENTS.md` when it declares an exception (below).
   If neither names it, ask the user, because a guess from a directory name can read another project's vault; offer
   to record the answer in a domain skill, not in the repository. A skill names the vault by its **slug**, never by its
@@ -51,7 +50,7 @@ repository must work the same for anyone who does not have it.
 - Run whatever needs the environment through `scripts/run-with-secrets.sh` (run it; it needs `bash`, `infisical` and `jq`):
 
   ```sh
-  bash <this skill's directory>/scripts/run-with-secrets.sh <slug> dev / -- <command>
+  bash <this skill's directory>/scripts/run-with-secrets.sh <project-slug> <environment-slug> / -- <command>
   ```
 
   It finds the vault by its slug, uses the user's CLI session and does not run the command when the vault, the
@@ -100,8 +99,12 @@ a project reads **all** of it. Hence:
   so it may be renamed at any time. A zone or a service vault is slugged lowercase after itself (`core`, `magpie`), a
   repository's vault `<zone>-<project>` (`accor-product-data-apps`); the label is written for a human scanning a flat
   list, `Zone — Project` (`Nextnode — Landing`, `Accor — Product Data Apps`). Use `Service — <service name>` for LXC
-  service vaults so they appear together in the list. A vault outside a repository has one environment, `main`.
-  Identity `<vault slug>-<purpose>` (for example `magpie-reader`, `nextnode-ci-<repo>`).
+  service vaults so they appear together in the list. Identity `<vault slug>-<purpose>` (for example `magpie-reader`,
+  `nextnode-ci-<repo>`).
+- Give each vault only the environments whose configuration it manages. Use `Main` (`main`) for a single shared
+  configuration. Use `Development` (`dev`), `Staging` (`staging`) and `Production` (`prod`) where the vault manages
+  those environments. A vault used only for local development can have just `dev`; deployments may get their
+  configuration from another system.
 - **Website logins are not kept here**: they live in Bitwarden, and an agent uses only its own Bitwarden collection,
   as the `web` skill says. The credentials that open the agent's Bitwarden account are machine secrets and live here
   (`references/identities.md`).
