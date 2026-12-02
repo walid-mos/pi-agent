@@ -60,7 +60,7 @@ Read every PNG with your image-reading tool and, for each element you changed, c
 
 A broken extension stops Pi at startup: `capture-screen.sh` then exits non-zero and the `.txt` holds Pi's error.
 
-Then give the user the PNG paths with one line on what each shows.
+Then publish the PNGs with `artifact publish` and give the user their URLs with one line on what each shows.
 
 ## What a capture cannot show
 
