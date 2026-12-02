@@ -151,7 +151,7 @@ Then the one question of the run, when any fix or bug is `decision`:
 - The decision log in its final form, every fix marked `done <sha>`, `fixed <sha>`, `reverted: <failure>`, `capped: <cause>`, `decision: <doubt · check · result>`, `declined`, or `suspected: <check>`, saved in the work directory.
 - With `--pr`: push the branch and open a pull request titled `refactor: untangle <area or codebase>` whose body is the decision log. Without `--pr`: nothing is pushed.
 - Never merge, force-push, touch another branch, or rewrite history.
-- The report to the human is at most fifteen lines: branch and tip; verification on the tip against the baseline, one line; count of `done`, `fixed`, `reverted`; each open `decision` or `suspected`, one line; whether the branch is ready to merge or what blocks it (the project's pre-merge requirements, a check only a human can run); the path of the log or the pull request link. The log is linked, never pasted.
+- The report to the human is at most fifteen lines: branch and tip; verification on the tip against the baseline, one line; count of `done`, `fixed`, `reverted`; each open `decision` or `suspected`, one line; whether the branch is ready to merge or what blocks it (the project's pre-merge requirements, a check only a human can run); the published URL of the log (`artifact publish`) or the pull request link. The log is linked, never pasted.
 
 <a id="decision-log-example"></a>**Decision log example**
 
