@@ -1,6 +1,6 @@
 ---
 name: tests
-description: Our rules for automated tests - how the test of a known bug is written and shown able to fail, what a failing test means (the code moved, the behaviour changed on purpose, it failed before, a regression) and what to do in each case, what replaces a mock, and what to do with a flaky test. Use when writing, changing, deleting or reviewing a test, a snapshot or a fixture, when a test fails or passes only some of the time, before changing an expected value, before adding a mock, a retry, a sleep, a longer timeout or a `skip` to a test, and when asked for tests, coverage or TDD, even for a one-line change. Running the suite as a gate stays with `gates`; showing that a change works stays with `verification`.
+description: Our rules for automated tests - how the test of a known bug is written and shown able to fail, what a failing test means (the code moved, the behaviour changed on purpose, it failed before, a regression) and what to do in each case, what to mock in unit tests, and what to do with a flaky test. Use when writing, changing, deleting or reviewing a test, a snapshot or a fixture, when a test fails or passes only some of the time, before changing an expected value, before adding a mock, a retry, a sleep, a longer timeout or a `skip` to a test, and when asked for tests, coverage or TDD, even for a one-line change. Running the suite as a gate stays with `gates`; showing that a change works stays with `verification`.
 ---
 
 # Tests: written for a known bug, and able to fail
@@ -22,9 +22,9 @@ code, for coverage or for TDD, say so before writing anything.
   snapshot: all three agree with the bug.
 - A test first run after the fix has never been seen failing. Undo the fix (`git stash`), see the test fail, put the
   fix back.
-- An isolated unit test may control a clock, randomness or a dependency across its own boundary when that
-  dependency's behaviour is outside the assertion. Assert the unit's own behaviour. Use the `verification` skill
-  for integration and end-to-end checks, where the dependencies on the exercised path matter.
+- In a unit test, mock collaborators at the unit boundary when their behaviour is outside the scope of the test.
+  Exercise the real unit and assert the behaviour it owns. Follow the `verification` skill for integration and
+  end-to-end checks.
 - When the bug is one case of a rule that must hold for every input (decoding what was encoded gives it back, a
   balance never goes negative), the test may generate its inputs against that rule.
 

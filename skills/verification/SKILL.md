@@ -29,8 +29,9 @@ change is the only proof it has.
   scenario needs, create the smallest fixture in an owned test resource through the existing application or seed
   path. Verify the setup by reading it back. Scope writes to the run and clean up its resources. Seed inputs before
   the behaviour under test so the app still has to produce the result.
-- For a case that cannot be induced safely, an explicitly authorised simulation can demonstrate the app's reaction
-  in isolation. Name the substitute and the narrow result it supports. The real integration remains unverified.
+- Use a substitute only as a last resort when the scenario cannot be exercised safely with real dependencies. Tell
+  the user why the real scenario is unavailable, what you would replace, and what the check could prove. Wait for
+  their explicit approval before using the substitute. Record the exception and the unverified behaviour in the evidence.
 
 ## Evidence
 
