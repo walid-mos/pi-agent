@@ -61,6 +61,9 @@ first, and report it.
 - **Tests without a known bug**: a test is written for one reason, to keep a known bug from coming back: reproduce
   the bug in a test, see it fail for that reason, then fix the bug. New code gets no test, before or after it is
   written, for coverage or as a suite. The tests a repository already has stay, and are kept passing.
+- **Simulated evidence**: substituting invented data or a fake service for a safely accessible real source in local,
+  integration or end-to-end verification, or using a double to substantiate a claim about what it replaces.
+  The `verification` skill governs runtime evidence. Isolated unit tests follow the `tests` skill.
 - **Hidden state machines**: behaviour that depends on a state nobody declared, such as a combination of booleans,
   nullable fields or the order of calls. When something has states, name them in one type and write the transitions
   in one place.

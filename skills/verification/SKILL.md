@@ -20,12 +20,23 @@ change is the only proof it has.
 - When what you see is wrong, fix and run again. After three rounds with the same failure, stop and tell the user
   what you ran, what you saw and what each round tried: a fourth round on the same idea rarely differs.
 
+## Runtime and data
+
+- Use real dependencies on the exercised path. Start with the project's local stack, then use its designated
+  dev or test services or the provider's sandbox. Keep verification out of production. If a required dependency
+  is unavailable, report the failed step and what will unblock it. Continue independent checks.
+- Use authorised data from the actual source for claims about that source or its integration. For a state the
+  scenario needs, create the smallest fixture in an owned test resource through the existing application or seed
+  path. Verify the setup by reading it back. Scope writes to the run and clean up its resources. Seed inputs before
+  the behaviour under test so the app still has to produce the result.
+- For a case that cannot be induced safely, an explicitly authorised simulation can demonstrate the app's reaction
+  in isolation. Name the substitute and the narrow result it supports. The real integration remains unverified.
+
 ## Evidence
 
-The report gives what was run and what was seen: the command and the lines of its output that show the behaviour,
-the request and its response, a screenshot or a recording of the screen. A person who was not watching must be able
-to check the claim from it. When the change could not be run (no access, no device, a paid service), the report says
-"not run" and why, in place of "works".
+Record the exercised revision, environment, dependencies and data setup, the replay steps and the observed result.
+Attach the assertion output, response or capture that shows the result. Report each missing check as "not run"
+with its reason.
 
 ## The project's `verify` skill
 

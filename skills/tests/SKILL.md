@@ -22,9 +22,9 @@ code, for coverage or for TDD, say so before writing anything.
   snapshot: all three agree with the bug.
 - A test first run after the fix has never been seen failing. Undo the fix (`git stash`), see the test fail, put the
   fix back.
-- Replace only what the program does not own (network, clock, file system, randomness), with a fake that behaves
-  (a store in memory, a clock the test advances), and assert the result. A mock told to return a value, and a test
-  that asserts this value, checks nothing.
+- An isolated unit test may control a clock, randomness or a dependency across its own boundary when that
+  dependency's behaviour is outside the assertion. Assert the unit's own behaviour. Use the `verification` skill
+  for integration and end-to-end checks, where the dependencies on the exercised path matter.
 - When the bug is one case of a rule that must hold for every input (decoding what was encoded gives it back, a
   balance never goes negative), the test may generate its inputs against that rule.
 
