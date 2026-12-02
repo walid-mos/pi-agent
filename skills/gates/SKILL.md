@@ -17,8 +17,8 @@ Which of them a project has, and their commands, come from the project (its `AGE
 kind the project does not have is not added.
 
 - Run the gates once the development of a change is finished, on its final code, before it is pushed. A commit gets
-  only the fast checks the global `AGENTS.md` names, so that committing as you go stays quick. The gates validate one part of the code's quality (its form, its types, what the tests cover): green gates do not
-  show that the change does what was asked, which is shown by running it, as the `verification` skill says.
+  only the fast checks the global `AGENTS.md` names, so that committing as you go stays quick. The gates validate
+  one part of the code's quality (its form, its types, what the tests cover): green gates do not show that the change does what was asked, which is shown by running it, as the `verification` skill says.
 - Start a project's gates together, never one after the other: they do not depend on each other, so running them in
   turn only adds their durations.
 - They are slow commands: run them as the `herdr` skill says, which also says how much to start at once on this
