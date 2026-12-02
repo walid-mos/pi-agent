@@ -11,8 +11,15 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 		const firstUnanswered = questions.findIndex(({ id }) => !answers.has(id));
 		let tab = firstUnanswered === -1 ? questions.length : firstUnanswered;
 		let cursor = 0;
-		let mode: "options" | "writing" = "options";
 		let focused = false;
+		// Cursor positions: the option list from 0, the free-text row after it, the discuss
+		// row after that, and EDITOR_ROW for a question without options, where the editor is
+		// always the entry point. Landing on the free-text row focuses the editor directly,
+		// as the archived questionnaire did, so Enter submits instead of switching modes.
+		const EDITOR_ROW = -1;
+		const discussRow = (question: Question) => question.options.length === 0 ? 0 : question.options.length + 1;
+		const editing = (question: Question | undefined = questions[tab]) =>
+			question !== undefined && (question.options.length === 0 ? cursor === EDITOR_ROW : cursor === question.options.length);
 		let selected = new Set<string>();
 		const editor = new Editor(tui, {
 			borderColor: (text) => theme.fg("accent", text),
@@ -25,7 +32,7 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 			},
 		});
 		const refresh = () => {
-			editor.focused = focused && mode === "writing";
+			editor.focused = focused && editing();
 			tui.requestRender();
 		};
 		const saveDraft = (question: Question) => drafts.set(question.id, {
@@ -44,8 +51,8 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 			selected = new Set(draft?.selectedValues ?? (answer?.kind === "multi" ? answer.optionValues : []));
 			const preferred = question?.options.findIndex((option) => answer?.kind === "single" && !answer.wasCustom
 				? option.value === answer.value : option.recommended) ?? -1;
-			cursor = Math.max(0, preferred);
-			mode = question?.options.length === 0 ? "writing" : "options";
+			if (question && question.options.length === 0) cursor = EDITOR_ROW;
+			else cursor = Math.max(0, preferred);
 			refresh();
 		};
 		const collected = () => questions.flatMap(({ id }) => {
@@ -53,6 +60,10 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 			return answer ? [answer] : [];
 		});
 		const cancel = () => done({ questions, answers: [], cancelled: true });
+		const requestChat = (question: Question) => {
+			saveDraft(question);
+			done({ questions, answers: [], cancelled: false, chat: { question, initialState: { answers: collected(), pending: [...drafts.values()] } } });
+		};
 		const save = (answer: Answer) => {
 			answers.set(answer.id, answer);
 			if (questions.length === 1) done({ questions, answers: [answer], cancelled: false });
@@ -62,7 +73,6 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 			const option = question.options[index];
 			if (index === question.options.length) {
 				cursor = index;
-				mode = "writing";
 				return;
 			}
 			if (!option) return;
@@ -109,7 +119,7 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 
 		return {
 			get focused() { return focused; },
-			set focused(value: boolean) { focused = value; editor.focused = value && mode === "writing"; },
+			set focused(value: boolean) { focused = value; editor.focused = value && editing(); },
 			invalidate() { editor.invalidate(); },
 			render(width: number) {
 				const question = questions[tab];
@@ -122,47 +132,57 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 					...question.options.flatMap((option, index) => {
 						const marker = question.multiSelect ? (selected.has(option.value) ? "[x] " : "[ ] ") : "";
 						const suffix = option.recommended ? theme.fg("success", "  Recommended") : "";
-						return [optionLine(theme, cursor === index && mode === "options", `${marker}${index + 1}. ${terminalText(option.label)}${suffix}`),
+						return [optionLine(theme, cursor === index, `${marker}${index + 1}. ${terminalText(option.label)}${suffix}`),
 							...(option.description ? [theme.fg("muted", `    ${terminalText(option.description)}`)] : [])];
 					}),
 					...(question.options.length ? [optionLine(theme, cursor === question.options.length, "Write your own answer")] : []),
+					[optionLine(theme, cursor === discussRow(question), `Discuss before answering${theme.fg("dim", "  ·  enter or ctrl+g")}`)],
 				] : questions.map(({ id, label }) => `${theme.bold(terminalText(label))}  ${terminalText(answers.get(id)?.label ?? "Unanswered")}`);
-				const help = question
-					? mode === "writing" ? `Enter confirm · Esc ${question.options.length ? "back" : "cancel"} · Ctrl+G discuss`
-						: `${question.multiSelect ? "Space toggle · Enter confirm" : "↑↓ move · Enter select"} · Esc cancel · Ctrl+G discuss`
-					: answers.size === questions.length ? "Enter submit · Esc cancel" : "Answer every question before submitting · Esc cancel";
+				const help = !question
+					? answers.size === questions.length ? "Enter submit · Esc cancel" : "Answer every question before submitting · Esc cancel"
+					: editing()
+						? `Enter confirm · Esc ${question.options.length ? "back" : "cancel"}`
+						: `${question.multiSelect ? "Space toggle · Enter confirm" : "↑↓ move · Enter select"} · Esc cancel · Ctrl+G discuss`;
 				const header = new Text([theme.fg("accent", theme.bold("Ask User Question")), ...(tabs.length ? [tabs.join(" "), ""] : []), ...body].join("\n"), 0, 0).render(width);
 				const footer = new Text(theme.fg("dim", `${questions.length > 1 ? "Tab/Shift+Tab navigate · " : ""}${help}`), 0, 0).render(width);
-				return [...header, ...(mode === "writing" ? editor.render(width) : []), "", ...footer];
+				return [...header, ...(editing() ? editor.render(width) : []), "", ...footer];
 			},
 			handleInput(data: string) {
 				const question = questions[tab];
 				const confirm = keys.matches(data, "tui.select.confirm");
 				if (keys.matches(data, "tui.select.cancel")) {
-					if (mode === "writing" && question?.options.length) mode = "options";
-					else cancel();
+					if (question && editing(question) && question.options.length) {
+						saveDraft(question);
+						cursor = Math.max(0, question.options.length - 1);
+					} else cancel();
 				} else if (question && matchesKey(data, Key.ctrl("g"))) {
-					saveDraft(question);
-					done({ questions, answers: [], cancelled: false, chat: { question, initialState: { answers: collected(), pending: [...drafts.values()] } } });
+					requestChat(question);
 				} else if (questions.length > 1 && (matchesKey(data, Key.tab) || matchesKey(data, Key.shift("tab")))) {
 					const count = questions.length + 1;
 					enterTab((tab + count + (matchesKey(data, Key.tab) ? 1 : -1)) % count);
 				} else if (!question) {
 					if (confirm && answers.size === questions.length) done({ questions, answers: collected(), cancelled: false });
-				} else if (mode === "writing") {
-					const before = editor.getExpandedText().trim();
-					editor.handleInput(data);
-					if (questions[tab] === question && editor.getExpandedText().trim() !== before) answers.delete(question.id);
+				} else if (editing(question)) {
+					// Leave the editor from its first or last row, as the archived input controller did.
+					const at = editor.getCursor();
+					if (matchesKey(data, Key.up) && question.options.length && at.line === 0) cursor = Math.max(0, question.options.length - 1);
+					else if (matchesKey(data, Key.down) && at.line >= editor.getLines().length - 1) cursor = discussRow(question);
+					else {
+						const before = editor.getExpandedText().trim();
+						editor.handleInput(data);
+						if (questions[tab] === question && editor.getExpandedText().trim() !== before) answers.delete(question.id);
+					}
 				} else if (keys.matches(data, "tui.select.up")) {
-					cursor = Math.max(0, cursor - 1);
+					cursor = cursor === 0 && question.options.length === 0 ? EDITOR_ROW : Math.max(0, cursor - 1);
 				} else if (keys.matches(data, "tui.select.down")) {
-					cursor = Math.min(question.options.length, cursor + 1);
+					cursor = Math.min(discussRow(question), cursor + 1);
 				} else if (/^[1-9]$/.test(data)) {
 					choose(question, Number(data) - 1);
-				} else if (question.multiSelect && matchesKey(data, Key.space)) {
+				} else if (question.multiSelect && matchesKey(data, Key.space) && cursor < question.options.length) {
 					choose(question, cursor);
 				} else if (confirm) {
-					if (question.multiSelect && cursor < question.options.length) commit(question);
+					if (cursor === discussRow(question)) requestChat(question);
+					else if (question.multiSelect && cursor < question.options.length) commit(question);
 					else choose(question, cursor);
 				}
 				refresh();
