@@ -32,8 +32,8 @@ filler: that is the length the user rejects. Scrolling also carries content that
 a list, a feed, a table, a row of cards that scrolls sideways.
 
 This holds for a standalone HTML file and an HTML artifact too: several views inside the one file, switched by
-navigation, not one tall document. On NextNode, such a file starts from one of the design system's templates and its
-components, never from blank HTML, which comes out as unstyled lists and bare links.
+navigation, not one tall document. On NextNode, such a file starts from the template `nextnode-branding` names for it,
+with its components, never from blank HTML, which comes out as unstyled lists and bare links.
 
 Look at each view at 2560, 1440 and 800 px wide before calling a page done: a column pinned to one side only shows
 on a wide display, and at 1440 px the gap is small enough to miss.
