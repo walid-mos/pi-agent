@@ -107,5 +107,6 @@ first, and report it.
 - Website logins (a username, a password, a one-time code typed into a web page) live in Bitwarden, not in Infisical.
   An agent uses only the accounts of its own Bitwarden collection, as the `web` skill says, never the user's personal
   logins. The credentials that open the agent's Bitwarden account are machine secrets and live in Infisical.
-- Infisical stays outside every repository: nothing of it is committed or pushed, unless that repository's
-  `AGENTS.md` records the user's decision to integrate it.
+- Infisical stays outside every repository unless that repository's `AGENTS.md` records the user's decision to
+  integrate it. This checkout owns the Infisical skill and the `ask_user_secret` vault writer. Their source is tracked
+  here. Vault configuration and credentials stay outside the checkout.

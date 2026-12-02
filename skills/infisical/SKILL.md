@@ -115,9 +115,13 @@ Details, creation steps and the current registry: `references/identities.md`.
       writing is refused for a Viewer.
 - [ ] Registry in `references/identities.md` updated.
 
-**Receiving a value from the user** (a new token, a password): never in the chat. Either the user types it directly in
-the Infisical web UI at the agreed vault and path, or writes it to a file they create themselves with `umask 077`, which
-you then send with `secrets set NAME=@file` and destroy. Confirm by name and hash only.
+**Receiving a value from the user** (a new token, a password): never in the chat. In interactive Pi, call
+`ask_user_secret` with the agreed project, environment, path and key. The user enters the value in the masked dialog
+and presses Enter to authorize the displayed write. The tool pipes the value to `scripts/write-secret.sh`, which uses
+Bash, the logged-in `infisical` CLI, `jq` and `shasum` to write the value and compare its read-back hash.
+Outside interactive Pi, the user types it directly in the Infisical web UI at the agreed vault and path, or writes it
+to a file they create themselves with `umask 077`, which you then send with `secrets set NAME=@file` and destroy.
+Confirm by name and hash only.
 
 **Moving a secret** (one source per secret):
 - [ ] `scripts/copy-secret.sh` to the destination (creates the folder, compares hashes).
