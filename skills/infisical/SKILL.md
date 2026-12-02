@@ -99,8 +99,9 @@ a project reads **all** of it. Hence:
 - Names: the **slug** is the identifier code uses; the **name** is only a label for the user, and nothing resolves it,
   so it may be renamed at any time. A zone or a service vault is slugged lowercase after itself (`core`, `magpie`), a
   repository's vault `<zone>-<project>` (`accor-product-data-apps`); the label is written for a human scanning a flat
-  list, `Zone — Project` (`Nextnode — Landing`, `Accor — Product Data Apps`). A vault outside a repository has one
-  environment, `main`. Identity `<vault slug>-<purpose>` (for example `magpie-reader`, `nextnode-ci-<repo>`).
+  list, `Zone — Project` (`Nextnode — Landing`, `Accor — Product Data Apps`). Use `Service — <service name>` for LXC
+  service vaults so they appear together in the list. A vault outside a repository has one environment, `main`.
+  Identity `<vault slug>-<purpose>` (for example `magpie-reader`, `nextnode-ci-<repo>`).
 - **Website logins are not kept here**: they live in Bitwarden, and an agent uses only its own Bitwarden collection,
   as the `web` skill says. The credentials that open the agent's Bitwarden account are machine secrets and live here
   (`references/identities.md`).
