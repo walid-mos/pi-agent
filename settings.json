@@ -5,5 +5,6 @@
   ],
   "defaultProvider": "magpie",
   "defaultModel": "group/router",
+  "defaultThinkingLevel": "medium",
   "hideThinkingBlock": true
 }
