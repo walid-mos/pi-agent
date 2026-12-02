@@ -49,8 +49,7 @@
   slowing it down; the tests and the build run before a push, as the `gates` skill says.
 - Until a commit is pushed, rewrite it freely: when the user questions a change, fold the correction into the commit
   it belongs to (`git commit --fixup <commit>` then `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`, or
-  `--amend` for the last one), so the history holds the agreed change, not its back-and-forth. A pushed commit is
-  never rewritten.
+  `--amend` for the last one), so the history holds the agreed change, not its back-and-forth.
 - Push without asking once you and the user are aligned: the change does what was asked, its gates pass, and the
   user's latest message on it leaves no open question. A repository whose rules make pushing wait for the user's yes
   (its AGENTS.md, CONTRIBUTING or skill) keeps that rule: then commit only and tell the user the commits are waiting
