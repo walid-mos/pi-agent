@@ -13,6 +13,10 @@
 Vault IDs: `scripts/print-reference.sh VAULT_<NAME>_ID`. Projects not in this table (kept as-is from a migration) have no identity
 until a consumer appears; decide their vault then.
 
+The scripts take a project **slug**, not its name: the name is the label the user reads in the UI (`Core — Admin`,
+`Accor — Product Data Apps`) and may be renamed at any time, while the slug (`core`, `accor-product-data-apps`) is what
+code resolves, and the project ID is what identities and machines use.
+
 ## Registry
 
 Keep one line per identity. No secret values, no client IDs.

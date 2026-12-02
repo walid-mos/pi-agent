@@ -1,9 +1,10 @@
 #!/bin/bash
 # Lists keys from one vault folder without returning secret values to the caller.
+# SLUG is the vault's slug, never its name: a name is a label the user may rename at any time.
 set -euo pipefail
 
 if [ "$#" -ne 3 ] || [[ "$3" != /* ]]; then
-  printf 'Usage: list-secret-names.sh VAULT ENV /FOLDER\n' >&2
+  printf 'Usage: list-secret-names.sh SLUG ENV /FOLDER\n' >&2
   exit 2
 fi
 
@@ -15,8 +16,8 @@ fi
 . "$core_config"
 
 vault_id=$(infisical sm projects list --domain "$INFISICAL_DOMAIN" -o json --silent |
-  jq -er --arg vault "$1" '[.[] | select(.name == $vault) | .id] |
-    if length == 1 then .[0] else error("vault name must match exactly one project") end')
+  jq -er --arg vault "$1" '[.[] | select(.slug == $vault) | .id] |
+    if length == 1 then .[0] else error("vault slug must match exactly one project") end')
 
 # Request empty assignments from Infisical. Buffer the names until the CLI and format checks both succeed.
 if ! names=$(infisical sm secrets generate-example-env --domain "$INFISICAL_DOMAIN" --projectId "$vault_id" \

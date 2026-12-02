@@ -30,7 +30,7 @@ deployment, roles), read the vendored official skills `infisical-setup`, `infisi
 6. Never run `docker compose config`, `env`, `printenv` or `set` where secrets are loaded; never `cat` a `.env`.
 7. Anything printed by mistake is treated as leaked: tell the user and rotate it.
 8. Before running a diagnostic against a credential store, decide which fields may leave it. Prefer the application's status or list command. If a script must parse a response, validate its shape and emit only explicitly allowed fields inside the process that reads it. For a remote file, do that on the remote machine before SSH returns any output. A schema probe may print field names and types, never an object or list of records.
-9. For Infisical inventory, run `bash scripts/list-secret-names.sh VAULT ENV /FOLDER` from this skill's directory. It uses the authorized local CLI session and requests an example env with empty assignments. It emits only secret names. For a program that needs the values, use the runtime injection workflow below.
+9. For Infisical inventory, run `bash scripts/list-secret-names.sh SLUG ENV /FOLDER` from this skill's directory. It uses the authorized local CLI session and requests an example env with empty assignments. It emits only secret names. For a program that needs the values, use the runtime injection workflow below.
 
 ## Secrets of a repository
 
@@ -40,19 +40,21 @@ repository must work the same for anyone who does not have it.
 
 - Do not create or fill a `.env`, or any other file of the working tree, with a secret. If a `.env` already holds
   values, leave it unread and tell the user, who decides whether it moves to the vault.
-- A repository has its own vault: one vault per project, with the environments `dev` and `prod` and every secret at
+- A repository has its own vault: one vault per project, with the environments `dev`, `prod` and, when the project has
+  a real staging, `staging`, and every secret at
   the root, in no folder. The environment holds every variable a development machine needs to run the repository,
   plain settings included, so that one command gives a complete environment.
 - The vault is named by the repository's domain skill, or by its `AGENTS.md` when it declares an exception (below).
   If neither names it, ask the user, because a guess from a directory name can read another project's vault; offer
-  to record the answer in a domain skill, not in the repository.
+  to record the answer in a domain skill, not in the repository. A skill names the vault by its **slug**, never by its
+  name (see "Vaults and identities").
 - Run whatever needs the environment through `scripts/run-with-secrets.sh` (run it; it needs `bash`, `infisical` and `jq`):
 
   ```sh
-  bash <this skill's directory>/scripts/run-with-secrets.sh "<vault>" dev / -- <command>
+  bash <this skill's directory>/scripts/run-with-secrets.sh <slug> dev / -- <command>
   ```
 
-  It finds the vault by its name, uses the user's CLI session and does not run the command when the vault, the
+  It finds the vault by its slug, uses the user's CLI session and does not run the command when the vault, the
   environment or the folder is missing or holds no secret. Then report it and have the vault filled; do not fall
   back to a file.
 - When code starts reading a new variable, add it to the vault in the same change (for its value, see "Receiving a
@@ -94,8 +96,11 @@ a project reads **all** of it. Hence:
   wildcard); **Universal Auth** only for machines without a platform identity (LXC, VM).
 - Access tokens short (TTL 1 h, max TTL 1 h), lockout kept on. Client secrets do not expire but are revocable and stored
   **only** on the machine that uses them (`0600`, owned by the service user), written there directly without display.
-- Names: a zone vault in lowercase, one per zone or per service; a repository's vault after its project; identity `<vault>-<purpose>` (for example `magpie-reader`,
-  `nextnode-ci-<repo>`).
+- Names: the **slug** is the identifier code uses; the **name** is only a label for the user, and nothing resolves it,
+  so it may be renamed at any time. A zone or a service vault is slugged lowercase after itself (`core`, `magpie`), a
+  repository's vault `<zone>-<project>` (`accor-product-data-apps`); the label is written for a human scanning a flat
+  list, `Zone — Project` (`Nextnode — Landing`, `Accor — Product Data Apps`). A vault outside a repository has one
+  environment, `main`. Identity `<vault slug>-<purpose>` (for example `magpie-reader`, `nextnode-ci-<repo>`).
 - **Website logins are not kept here**: they live in Bitwarden, and an agent uses only its own Bitwarden collection,
   as the `web` skill says. The credentials that open the agent's Bitwarden account are machine secrets and live here
   (`references/identities.md`).
