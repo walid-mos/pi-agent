@@ -24,6 +24,9 @@ registry, addresses and IDs are read from Infisical (`core:/homelab/reference`),
 - A tag is the **identity of a role**, not of a machine. Create a new tag only when its access rules differ from every
   existing tag; otherwise reuse the role tag (several machines can share it).
 - If one caller must reach one member of a tag but not another, write the rule per port or per host, not a new tag.
+- For private HTTPS on port 443, use `tag:services` with `tailscale serve`. The existing tailnet policy controls access.
+- When an HTTPS service needs Internet access, keep `tag:services`, add `tag:public`, and configure `tailscale funnel`
+  for the intended port and paths. The tag grants permission to use Funnel. Funnel publishes the configured endpoint.
 - Owners of every tag: `autogroup:admin` and the admin OAuth client's tag (the one owning the other homelab tags in
   `tagOwners`, see the registry), so the agent can tag devices through the API. A tag must exist in `tagOwners`
   **before** an auth key or a device can carry it.
@@ -77,8 +80,9 @@ Someone (maybe an earlier run of yours) changed the policy since your GET.
 
 ## Devices
 
-- Retag: `POST device/<id>/tags` with `{"tags": ["tag:..."]}`. Tagged devices have key expiry disabled automatically;
-  for a user-owned device that must stay up, `POST device/<id>/key` with `{"keyExpiryDisabled": true}`.
+- Retag with `POST device/<id>/tags` and send the full tag list because the API replaces the existing tags.
+  Tagged devices have key expiry disabled automatically. For a user-owned device that must stay up,
+  `POST device/<id>/key` with `{"keyExpiryDisabled": true}`.
 - Rename the machine on the device itself (`tailscale set --hostname=...`); the MagicDNS name and the `tailscale serve`
   certificate follow.
 
