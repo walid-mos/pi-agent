@@ -39,6 +39,9 @@
   the rest before the user has to ask.
 - Write for someone who was not watching: plain words, a term explained the first time it appears, and for each open
   point what it changes for them and what you recommend. Leave out what changes nothing for them.
+- Anything you hand to the user to open (a file, a report, a capture, a local server) is a URL from
+  `artifact publish <name> <file|dir>` or `expose <port>`, never a bare path or `localhost`, so it opens from any of
+  their devices.
 
 ## Git workflow
 
