@@ -17,7 +17,8 @@ Every interface follows one design system, settled before its first visual decis
 component's look). A project that has its own keeps it: it is never replaced by ours, nor mixed with it. Anything
 else, a project without one or a file that belongs to no project, is built on our house design system, in the skill
 `nextnode-branding`: read it first, since it says how a project starts from that base, and where it wins
-over this skill on the look.
+over this skill on the look. A file we write for ourselves and never commit belongs to no project, even when it sits
+in a project's checkout (a report under `.pi/`): only the captures of the project it shows keep that project's look.
 
 ## Page structure
 
