@@ -2,6 +2,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { CURSOR_MARKER, Input, renderFakeCursor, Text, truncateToWidth } from "@earendil-works/pi-tui";
 
 const MAX_LENGTH = 4096;
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const ENTRY_TIMEOUT_MS = 5 * 60_000;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 const PASTE_START = "\x1b[200~";
@@ -41,7 +42,9 @@ export function showSecretDialog(ctx: ExtensionContext, purpose: string, destina
 				const summary = new Text([
 					theme.fg("accent", theme.bold("Ask User Secret")), purpose, destination, "",
 				].join("\n"), 0, 0).render(width);
-				const mask = `${input.getValue() ? "••••••••" : ""}${focused ? CURSOR_MARKER : ""}${renderFakeCursor(" ")}`;
+				const length = [...graphemes.segment(input.getValue())].length;
+				const dots = "•".repeat(Math.min(length, Math.max(0, width - 3)));
+				const mask = `${dots}${focused ? CURSOR_MARKER : ""}${renderFakeCursor(" ")}`;
 				const help = error ? theme.fg("warning", error) : theme.fg("dim", "Enter writes to the vault · Esc cancels");
 				return [...summary, truncateToWidth(`› ${mask}`, width), ...new Text(help, 0, 0).render(width)];
 			},
