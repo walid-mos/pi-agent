@@ -7,43 +7,65 @@ const pick = (value, table, what) => {
   return table[value.$];
 };
 
-const g = policy.router();
+const renderRule = (rule) => {
+  const out = { use: `group/${policy.group_id_of(rule.use)}` };
+  const effort = pick(rule.effort, { Inherit: null, PinLow: "low" }, "rule effort");
+  if (effort) out.useEffort = effort;
+  switch (rule.cond.$) {
+    case "WhenCheckpoint":
+      out.where = [{ field: "last", op: "starts", value: policy.checkpoint_prefix() }];
+      break;
+    case "WhenCompact":
+      out.compact = true;
+      break;
+    case "WhenIntent":
+      out.intent = policy.text_of(rule.cond.intent);
+      break;
+    case "WhenShortUserIntent":
+      out.intent = policy.text_of(rule.cond.intent);
+      out.where = [
+        { field: "tokens", op: "lt", value: policy.quick_max_tokens() },
+        { field: "message", op: "excludes", value: policy.hc_marker() },
+      ];
+      break;
+    default:
+      throw new Error(`render.mjs: unknown rule condition ${rule.cond.$}`);
+  }
+  return out;
+};
+
+const r = policy.router();
 const classifiers = list(policy.classifiers());
-const groupId = (model) => pick(model, {
-  Deepseek: "quick",
-  Glm: "review",
-  Sol: "write",
-  Opus: "build",
-  Fable: "think",
-}, "model group");
-const primaries = [g.first, ...list(g.rest)];
-const group = {
+const targets = [r.first, ...list(r.rest)];
+
+const routerGroup = {
   id: "router",
   name: "router",
-  members: primaries.map((model) => `group/${groupId(model)}`),
+  members: targets.map((t) => `group/${policy.group_id_of(t)}`),
   routing: "order",
-  affinity: pick(g.stays, { KeepSession: "session", EachTurn: "turn" }, "stays"),
-  rules: list(g.rules).map((r) => ({ use: `group/${groupId(r.use)}`, intent: policy.text_of(r.intent) })),
+  affinity: pick(r.stays, { KeepSession: "session", EachTurn: "turn" }, "stays"),
+  rules: list(r.rules).map(renderRule),
   classifier: classifiers[0],
   classifierMore: classifiers.slice(1),
   intentSure: policy.intent_sure() / 100,
-  effort: pick(g.effort, { Auto: "auto", AsAgent: "agent" }, "effort"),
+  effort: pick(r.effort, { Auto: "auto", AsAgent: "agent" }, "effort"),
 };
 
-const miniGroup = () => {
-  const m = policy.mini();
+const targetGroups = targets.map((t) => {
+  const id = policy.group_id_of(t);
   return {
-    id: "mini",
-    name: "mini",
-    members: [m.first, ...list(m.rest)].map(policy.ref_of),
+    id,
+    name: id,
+    members: [policy.primary_of(t), ...list(policy.backups_of(t))].map(policy.ref_of),
     routing: "order",
   };
-};
-const modelGroups = primaries.map((primary) => ({
-  id: groupId(primary),
-  name: groupId(primary),
-  members: [primary, ...list(policy.backups(primary))].map(policy.ref_of),
-  routing: "order",
-}));
+});
 
-process.stdout.write(JSON.stringify([group, ...modelGroups, miniGroup()], null, 1) + "\n");
+const miniGroup = {
+  id: "mini",
+  name: "mini",
+  members: list(policy.mini_members()).map(policy.ref_of),
+  routing: "order",
+};
+
+process.stdout.write(JSON.stringify([routerGroup, ...targetGroups, miniGroup], null, 1) + "\n");

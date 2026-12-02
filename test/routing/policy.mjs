@@ -181,31 +181,63 @@ function io_eff(k, run) {
 // =======
 
 function $router() {
-  return {$: "Group", "first": {$: "Sol"}, "rest": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Fable"}, "tail": {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Deepseek"}, "tail": {$: "Nil"}}}}}, "rules": {$: "Con", "head": {$: "When", "intent": {$: "Plan"}, "use": {$: "Fable"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "BigCode"}, "use": {$: "Opus"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "Investigate"}, "use": {$: "Glm"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "SmallCode"}, "use": {$: "Sol"}}, "tail": {$: "Con", "head": {$: "When", "intent": {$: "Lookup"}, "use": {$: "Deepseek"}}, "tail": {$: "Nil"}}}}}}, "stays": {$: "KeepSession"}, "effort": {$: "Auto"}};
+  return {$: "Router", "first": {$: "Write"}, "rest": {$: "Con", "head": {$: "Build"}, "tail": {$: "Con", "head": {$: "Think"}, "tail": {$: "Con", "head": {$: "Review"}, "tail": {$: "Con", "head": {$: "Search"}, "tail": {$: "Con", "head": {$: "Quick"}, "tail": {$: "Con", "head": {$: "QuickBuild"}, "tail": {$: "Nil"}}}}}}}, "rules": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCheckpoint"}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCompact"}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Plan"}}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "BigCode"}}, "use": {$: "Build"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "CodeReview"}}, "use": {$: "Review"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Investigate"}}, "use": {$: "Search"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "SmallCode"}}, "use": {$: "QuickBuild"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenShortUserIntent", "intent": {$: "Lookup"}}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Nil"}}}}}}}}}, "stays": {$: "KeepSession"}, "effort": {$: "Auto"}};
 }
 
-function $mini() {
-  return {$: "Group", "first": {$: "Luna"}, "rest": {$: "Con", "head": {$: "Deepseek"}, "tail": {$: "Nil"}}, "rules": {$: "Nil"}, "stays": {$: "EachTurn"}, "effort": {$: "AsAgent"}};
+function $mini_members() {
+  return {$: "Con", "head": {$: "Luna"}, "tail": {$: "Con", "head": {$: "Deepseek"}, "tail": {$: "Nil"}}};
 }
 
-function $backups(_primary_0) {
-  if (_primary_0.$ === "Deepseek") {
-    return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
-  } else if (_primary_0.$ === "Glm") {
-    return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
-  } else if (_primary_0.$ === "Sol") {
-    return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
-  } else if (_primary_0.$ === "Opus") {
-    return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Fable"}, "tail": {$: "Nil"}}};
-  } else if (_primary_0.$ === "Fable") {
-    return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
+function $primary_of(_t_0) {
+  if (_t_0.$ === "Write") {
+    return {$: "Sol"};
+  } else if (_t_0.$ === "Build") {
+    return {$: "Opus"};
+  } else if (_t_0.$ === "Think") {
+    return {$: "Fable"};
+  } else if (_t_0.$ === "Review") {
+    return {$: "Sol"};
+  } else if (_t_0.$ === "Search") {
+    return {$: "Glm"};
+  } else if (_t_0.$ === "Quick") {
+    return {$: "Deepseek"};
   } else {
-    return {$: "Con", "head": {$: "Deepseek"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
+    return {$: "Glm"};
+  }
+}
+
+function $backups_of(_t_0) {
+  if (_t_0.$ === "Write") {
+    return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
+  } else if (_t_0.$ === "Build") {
+    return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Fable"}, "tail": {$: "Nil"}}};
+  } else if (_t_0.$ === "Think") {
+    return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
+  } else if (_t_0.$ === "Review") {
+    return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Glm"}, "tail": {$: "Nil"}}};
+  } else if (_t_0.$ === "Search") {
+    return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
+  } else if (_t_0.$ === "Quick") {
+    return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
+  } else {
+    return {$: "Con", "head": {$: "Sonnet"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
   }
 }
 
 function $intent_sure() {
-  return 60;
+  return 45;
+}
+
+function $quick_max_tokens() {
+  return "40000";
+}
+
+function $checkpoint_prefix() {
+  return "[Checkpoint request";
+}
+
+function $hc_marker() {
+  return "<hc";
 }
 
 function $classifiers() {
@@ -219,6 +251,8 @@ function $ref_of(_m_0) {
     return "inco/glm-5.3-flash:fast";
   } else if (_m_0.$ === "Sol") {
     return "codex/gpt-6.2-sol";
+  } else if (_m_0.$ === "Sonnet") {
+    return "claude/claude-sonnet-5-5";
   } else if (_m_0.$ === "Opus") {
     return "claude/claude-opus-5-5";
   } else if (_m_0.$ === "Fable") {
@@ -228,23 +262,55 @@ function $ref_of(_m_0) {
   }
 }
 
-function $text_of(_i_0) {
-  if (_i_0.$ === "Lookup") {
-    return "A question to answer or information to find, with no code to write: what something means, how code or a tool works, where something is, a status, a fact to look up.";
-  } else if (_i_0.$ === "Investigate") {
-    return "Find out why something fails or behaves wrongly, debug it, design or write a state machine, or research a question that takes several steps to pin down.";
-  } else if (_i_0.$ === "SmallCode") {
-    return "Write or change code for a quick feature or a quick fix, in a few places of code that is already understood.";
-  } else if (_i_0.$ === "BigCode") {
-    return "Write or change code for a complex feature: many files or modules, a design still to settle, a new program, a deep refactor.";
+function $group_id_of(_t_0) {
+  if (_t_0.$ === "Write") {
+    return "write";
+  } else if (_t_0.$ === "Build") {
+    return "build";
+  } else if (_t_0.$ === "Think") {
+    return "think";
+  } else if (_t_0.$ === "Review") {
+    return "review";
+  } else if (_t_0.$ === "Search") {
+    return "search";
+  } else if (_t_0.$ === "Quick") {
+    return "quick";
   } else {
-    return "Plan before any code is written: choose an approach or an architecture, write a plan or a spec, split a project into steps.";
+    return "quick-build";
   }
 }
 
-function $same(_a_0, _b_0) {
-  if (_a_0.$ === "Lookup") {
-    if (_b_0.$ === "Lookup") {
+function $text_of(_i_0) {
+  if (_i_0.$ === "Plan") {
+    return "Plan before any code is written: choose an approach or an architecture, write a plan or a spec, split a project into steps.";
+  } else if (_i_0.$ === "BigCode") {
+    return "Write or change frontend or UI code (pages, components, styles, layouts, CSS, HTML, React or Astro views), or build a complex feature, multi-file refactor, new program, or production architecture/infra change.";
+  } else if (_i_0.$ === "CodeReview") {
+    return "Review or audit existing code, a diff, a pull request, or a branch for bugs, regressions, security issues, or code quality without rewriting it from scratch.";
+  } else if (_i_0.$ === "Investigate") {
+    return "Find out why something fails or behaves wrongly, trace state or logs to debug a bug, design a state machine, or research a technical question that takes several steps to pin down.";
+  } else if (_i_0.$ === "SmallCode") {
+    return "Write or change code for a quick feature or a quick fix in known code, or run operational tasks (git commit, PR, merge, install or configure tools, edit dotfiles or config files, run scripts or shell actions).";
+  } else {
+    return "A question to answer or information to find, with no code to write and no changes to make: what something means, how code or a tool works, where something is, a status, a fact to look up.";
+  }
+}
+
+function $same_intent(_a_0, _b_0) {
+  if (_a_0.$ === "Plan") {
+    if (_b_0.$ === "Plan") {
+      return true;
+    } else {
+      return false;
+    }
+  } else if (_a_0.$ === "BigCode") {
+    if (_b_0.$ === "BigCode") {
+      return true;
+    } else {
+      return false;
+    }
+  } else if (_a_0.$ === "CodeReview") {
+    if (_b_0.$ === "CodeReview") {
       return true;
     } else {
       return false;
@@ -261,14 +327,8 @@ function $same(_a_0, _b_0) {
     } else {
       return false;
     }
-  } else if (_a_0.$ === "BigCode") {
-    if (_b_0.$ === "BigCode") {
-      return true;
-    } else {
-      return false;
-    }
   } else {
-    if (_b_0.$ === "Plan") {
+    if (_b_0.$ === "Lookup") {
       return true;
     } else {
       return false;
@@ -276,85 +336,148 @@ function $same(_a_0, _b_0) {
   }
 }
 
-function $choose(_hit_0, _use_0, _later_0) {
+function $intent_is(_said_0, _want_0) {
+  if (_said_0.$ === "Sure") {
+    const _got_0 = _said_0["intent"];
+    return $same_intent(_got_0, _want_0);
+  } else {
+    return false;
+  }
+}
+
+function $short_non_hc(_under_40k_0, _has_hc_0) {
+  if (_under_40k_0) {
+    if (!_has_hc_0) {
+      return true;
+    } else {
+      return false;
+    }
+  } else {
+    return false;
+  }
+}
+
+function $rule_matches(_cond_0, _turn_0) {
+  if (_cond_0.$ === "WhenCheckpoint") {
+    if (_turn_0.$ === "Checkpoint") {
+      return true;
+    } else {
+      return false;
+    }
+  } else if (_cond_0.$ === "WhenCompact") {
+    if (_turn_0.$ === "Compact") {
+      return true;
+    } else {
+      return false;
+    }
+  } else if (_cond_0.$ === "WhenIntent") {
+    const _want_0 = _cond_0["intent"];
+    if (_turn_0.$ === "User") {
+      const _said_0 = _turn_0["said"];
+      return $intent_is(_said_0, _want_0);
+    } else {
+      return false;
+    }
+  } else {
+    const _want_1 = _cond_0["intent"];
+    if (_turn_0.$ === "User") {
+      const _said_1 = _turn_0["said"];
+      const _under_40k_1 = _turn_0["under_40k"];
+      const _has_hc_1 = _turn_0["has_hc"];
+      return $Bool_and($$short_non_hc(_under_40k_1, _has_hc_1), $$intent_is(_said_1, _want_1));
+    } else {
+      return false;
+    }
+  }
+}
+
+function $choose(_hit_0, _out_0, _later_0) {
   if (_hit_0) {
-    return {$: "Found", "model": _use_0};
+    return {$: "Found", "outcome": _out_0};
   } else {
     return _later_0;
   }
 }
 
-function $find(_rules_0, _i_0) {
+function $find(_rules_0, _turn_0) {
   if (_rules_0.$ === "Nil") {
     return {$: "Missing"};
   } else {
     const _t_0 = _rules_0["head"];
-    const _j_0 = _t_0["intent"];
+    const _cond_0 = _t_0["cond"];
     const _use_0 = _t_0["use"];
+    const _effort_0 = _t_0["effort"];
     const _rest_0 = _rules_0["tail"];
-    return $choose($$same(_j_0, _i_0), _use_0, $$find(_rest_0, _i_0));
-  }
-}
-
-function $counted(_said_0, _rules_0) {
-  if (_said_0.$ === "Sure") {
-    const _i_0 = _said_0["intent"];
-    return $find(_rules_0, _i_0);
-  } else {
-    return {$: "Missing"};
+    return $choose($$rule_matches(_cond_0, _turn_0), {$: "Outcome", "target": _use_0, "effort": _effort_0}, $$find(_rest_0, _turn_0));
   }
 }
 
 function $unclaimed(_stays_0, _session_0, _first_0) {
   if (_stays_0.$ === "KeepSession") {
     if (_session_0.$ === "On") {
-      const _m_0 = _session_0["model"];
-      return _m_0;
+      const _t_0 = _session_0["target"];
+      return {$: "Outcome", "target": _t_0, "effort": {$: "Inherit"}};
     } else {
-      return _first_0;
+      return {$: "Outcome", "target": _first_0, "effort": {$: "Inherit"}};
     }
   } else {
-    return _first_0;
+    return {$: "Outcome", "target": _first_0, "effort": {$: "Inherit"}};
   }
 }
 
 function $settle(_found_0, _stays_0, _session_0, _first_0) {
   if (_found_0.$ === "Found") {
-    const _m_0 = _found_0["model"];
-    return _m_0;
+    const _out_0 = _found_0["outcome"];
+    return _out_0;
   } else {
     return $unclaimed(_stays_0, _session_0, _first_0);
   }
 }
 
-function $route(_g_0, _r_0) {
-  const _first_0 = _g_0["first"];
-  const _rules_0 = _g_0["rules"];
-  const _stays_0 = _g_0["stays"];
-  if (_r_0.$ === "Inside") {
-    const _m_0 = _r_0["model"];
-    return _m_0;
+function $route(_r_0, _req_0) {
+  const _first_0 = _r_0["first"];
+  const _rules_0 = _r_0["rules"];
+  const _stays_0 = _r_0["stays"];
+  if (_req_0.$ === "Inside") {
+    const _t_0 = _req_0["target"];
+    return {$: "Outcome", "target": _t_0, "effort": {$: "Inherit"}};
   } else {
-    const _said_0 = _r_0["said"];
-    const _session_0 = _r_0["session"];
-    return $settle($$counted(_said_0, _rules_0), _stays_0, _session_0, _first_0);
+    const _turn_0 = _req_0["turn"];
+    const _session_0 = _req_0["session"];
+    return $settle($$find(_rules_0, _turn_0), _stays_0, _session_0, _first_0);
   }
 }
 
-const $$same = $same;
-const $$find = $find;
-const $$counted = $counted;export default {
+function $Bool_and(_a_0, _b_0) {
+  if (!_a_0) {
+    return false;
+  } else {
+    return _b_0;
+  }
+}
+
+const $$short_non_hc = $short_non_hc;
+const $$intent_is = $intent_is;
+const $$rule_matches = $rule_matches;
+const $$find = $find;export default {
   "router": run_lib(() => run_loop($router()), 0),
-  "mini": run_lib(() => run_loop($mini()), 0),
-  "backups": run_lib((a0) => run_loop($backups(a0)), 1),
+  "mini_members": run_lib(() => run_loop($mini_members()), 0),
+  "primary_of": run_lib((a0) => run_loop($primary_of(a0)), 1),
+  "backups_of": run_lib((a0) => run_loop($backups_of(a0)), 1),
   "intent_sure": run_lib(() => run_loop($intent_sure()), 0),
+  "quick_max_tokens": run_lib(() => str_out(run_loop($quick_max_tokens())), 0),
+  "checkpoint_prefix": run_lib(() => str_out(run_loop($checkpoint_prefix())), 0),
+  "hc_marker": run_lib(() => str_out(run_loop($hc_marker())), 0),
   "classifiers": run_lib(() => run_loop($classifiers()), 0),
   "ref_of": run_lib((a0) => str_out(run_loop($ref_of(a0))), 1),
+  "group_id_of": run_lib((a0) => str_out(run_loop($group_id_of(a0))), 1),
   "text_of": run_lib((a0) => str_out(run_loop($text_of(a0))), 1),
-  "same": run_lib((a0,a1) => run_loop($same(a0,a1)), 2),
+  "same_intent": run_lib((a0,a1) => run_loop($same_intent(a0,a1)), 2),
+  "intent_is": run_lib((a0,a1) => run_loop($intent_is(a0,a1)), 2),
+  "short_non_hc": run_lib((a0,a1) => run_loop($short_non_hc(a0,a1)), 2),
+  "rule_matches": run_lib((a0,a1) => run_loop($rule_matches(a0,a1)), 2),
   "choose": run_lib((a0,a1,a2) => run_loop($choose(a0,a1,a2)), 3),
   "find": run_lib((a0,a1) => run_loop($find(a0,a1)), 2),
-  "counted": run_lib((a0,a1) => run_loop($counted(a0,a1)), 2),
   "unclaimed": run_lib((a0,a1,a2) => run_loop($unclaimed(a0,a1,a2)), 3),
   "settle": run_lib((a0,a1,a2,a3) => run_loop($settle(a0,a1,a2,a3)), 4),
   "route": run_lib((a0,a1) => run_loop($route(a0,a1)), 2),

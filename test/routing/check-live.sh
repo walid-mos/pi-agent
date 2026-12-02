@@ -47,6 +47,7 @@ for p in sorted(glob.glob(root + \"/routing/*.jsonl*\")):
             r = d.get(\"rule\") or {}
             u = (d.get(\"usage\") or [{}])[0]
             print(json.dumps({\"time\": d.get(\"time\"), \"session\": d.get(\"session\"), \"turn\": r.get(\"turn\"),
+                \"use\": r.get(\"use\"), \"when\": r.get(\"when\"), \"tokens\": r.get(\"tokens\"), \"compact\": r.get(\"compact\"),
                 \"classified\": r.get(\"classified\"), \"tries\": len(d.get(\"tries\") or []),
                 \"model\": \"%s/%s\" % (u.get(\"provider\"), u.get(\"model\"))}))
 print(json.dumps({\"since\": since_iso}))

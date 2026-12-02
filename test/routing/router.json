@@ -7,37 +7,72 @@
    "group/build",
    "group/think",
    "group/review",
-   "group/quick"
+   "group/search",
+   "group/quick",
+   "group/quick-build"
   ],
   "routing": "order",
   "affinity": "session",
   "rules": [
+   {
+    "use": "group/quick",
+    "useEffort": "low",
+    "where": [
+     {
+      "field": "last",
+      "op": "starts",
+      "value": "[Checkpoint request"
+     }
+    ]
+   },
+   {
+    "use": "group/quick",
+    "useEffort": "low",
+    "compact": true
+   },
    {
     "use": "group/think",
     "intent": "Plan before any code is written: choose an approach or an architecture, write a plan or a spec, split a project into steps."
    },
    {
     "use": "group/build",
-    "intent": "Write or change code for a complex feature: many files or modules, a design still to settle, a new program, a deep refactor."
+    "intent": "Write or change frontend or UI code (pages, components, styles, layouts, CSS, HTML, React or Astro views), or build a complex feature, multi-file refactor, new program, or production architecture/infra change."
    },
    {
     "use": "group/review",
-    "intent": "Find out why something fails or behaves wrongly, debug it, design or write a state machine, or research a question that takes several steps to pin down."
+    "intent": "Review or audit existing code, a diff, a pull request, or a branch for bugs, regressions, security issues, or code quality without rewriting it from scratch."
    },
    {
-    "use": "group/write",
-    "intent": "Write or change code for a quick feature or a quick fix, in a few places of code that is already understood."
+    "use": "group/search",
+    "intent": "Find out why something fails or behaves wrongly, trace state or logs to debug a bug, design a state machine, or research a technical question that takes several steps to pin down."
+   },
+   {
+    "use": "group/quick-build",
+    "intent": "Write or change code for a quick feature or a quick fix in known code, or run operational tasks (git commit, PR, merge, install or configure tools, edit dotfiles or config files, run scripts or shell actions)."
    },
    {
     "use": "group/quick",
-    "intent": "A question to answer or information to find, with no code to write: what something means, how code or a tool works, where something is, a status, a fact to look up."
+    "useEffort": "low",
+    "intent": "A question to answer or information to find, with no code to write and no changes to make: what something means, how code or a tool works, where something is, a status, a fact to look up.",
+    "where": [
+     {
+      "field": "tokens",
+      "op": "lt",
+      "value": "40000"
+     },
+     {
+      "field": "message",
+      "op": "excludes",
+      "value": "<hc"
+     }
+    ]
    }
   ],
   "classifier": "group/decide",
   "classifierMore": [
    "inco/deepseek-v4.1-flash:fast"
   ],
-  "intentSure": 0.6,
+  "intentSure": 0.45,
   "effort": "auto"
  },
  {
@@ -74,6 +109,16 @@
   "id": "review",
   "name": "review",
   "members": [
+   "codex/gpt-6.2-sol",
+   "claude/claude-opus-5-5",
+   "inco/glm-5.3-flash:fast"
+  ],
+  "routing": "order"
+ },
+ {
+  "id": "search",
+  "name": "search",
+  "members": [
    "inco/glm-5.3-flash:fast",
    "codex/gpt-6.2-sol",
    "claude/claude-opus-5-5"
@@ -87,6 +132,16 @@
    "inco/deepseek-v4.1-flash:fast",
    "inco/glm-5.3-flash:fast",
    "codex/gpt-6.2-sol"
+  ],
+  "routing": "order"
+ },
+ {
+  "id": "quick-build",
+  "name": "quick-build",
+  "members": [
+   "inco/glm-5.3-flash:fast",
+   "claude/claude-sonnet-5-5",
+   "claude/claude-opus-5-5"
   ],
   "routing": "order"
  },

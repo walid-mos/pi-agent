@@ -1,22 +1,33 @@
 import Base
 
-# The primary models selected by group/router. Each primary has an ordered group of backup models.
-# Only the root classifies turns and sets reasoning effort.
+# Underlying upstream models referenced by Magpie groups.
 type Model is Data:
   Deepseek{}
   Glm{}
   Sol{}
+  Sonnet{}
   Opus{}
   Fable{}
   Luna{}
 
+# Named failover groups routed to by group/router.
+type Target is Data:
+  Write{}
+  Build{}
+  Think{}
+  Review{}
+  Search{}
+  Quick{}
+  QuickBuild{}
+
 # What the user's message asks for, as the classifier names it.
 type Intent is Data:
-  Lookup{}
+  Plan{}
+  BigCode{}
+  CodeReview{}
   Investigate{}
   SmallCode{}
-  BigCode{}
-  Plan{}
+  Lookup{}
 
 # The classifier's answer as the turn begins, against the group's intent-sure threshold.
 type Said is Data:
@@ -24,14 +35,38 @@ type Said is Data:
   Unsure{intent: Intent}
   Sure{intent: Intent}
 
-# The model the session's previous turn ran on, if any.
+# The group the session's previous turn ran on, if any.
 type Session is Data:
   Fresh{}
-  On{model: Model}
+  On{target: Target}
+
+# Reasoning override applied by a matched rule, or left to group/router's effort=auto.
+type RuleEffort is Data:
+  Inherit{}
+  PinLow{}
+
+# Condition attached to a rule: either a deterministic harness trigger or an intent (with optional guards).
+type Match is Data:
+  WhenCheckpoint{}
+  WhenCompact{}
+  WhenIntent{intent: Intent}
+  WhenShortUserIntent{intent: Intent}
+
+type Rule is Data:
+  Rule{cond: Match, use: Target, effort: RuleEffort}
+
+# What arrives at group/router when a request starts.
+type Turn is Data:
+  Checkpoint{}
+  Compact{}
+  User{said: Said, under_40k: Bool, has_hc: Bool}
 
 type Request is Data:
-  Inside{model: Model}
-  Start{said: Said, session: Session}
+  Inside{target: Target}
+  Start{turn: Turn, session: Session}
+
+type Outcome is Data:
+  Outcome{target: Target, effort: RuleEffort}
 
 type Stays is Data:
   KeepSession{}
@@ -41,42 +76,78 @@ type Effort is Data:
   Auto{}
   AsAgent{}
 
-type When is Data:
-  When{intent: Intent, use: Model}
+# first and rest order the target groups. The first group takes a fresh session's unclaimed turn.
+type Router is Data:
+  Router{first: Target, rest: List<&2, Target>, rules: List<&2, Rule>, stays: Stays, effort: Effort}
 
-# first and rest order the primary models' groups. The first group takes a fresh session's unclaimed turn.
-type Group is Data:
-  Group{first: Model, rest: List<&2, Model>, rules: List<&2, When>, stays: Stays, effort: Effort}
-
-def router() -> Group:
-  Group{
-    Sol{},
-    [Opus{}, Fable{}, Glm{}, Deepseek{}],
-    [When{Plan{}, Fable{}}, When{BigCode{}, Opus{}}, When{Investigate{}, Glm{}}, When{SmallCode{}, Sol{}}, When{Lookup{}, Deepseek{}}],
+def router() -> Router:
+  Router{
+    Write{},
+    [Build{}, Think{}, Review{}, Search{}, Quick{}, QuickBuild{}],
+    [
+      Rule{WhenCheckpoint{}, Quick{}, PinLow{}},
+      Rule{WhenCompact{}, Quick{}, PinLow{}},
+      Rule{WhenIntent{Plan{}}, Think{}, Inherit{}},
+      Rule{WhenIntent{BigCode{}}, Build{}, Inherit{}},
+      Rule{WhenIntent{CodeReview{}}, Review{}, Inherit{}},
+      Rule{WhenIntent{Investigate{}}, Search{}, Inherit{}},
+      Rule{WhenIntent{SmallCode{}}, QuickBuild{}, Inherit{}},
+      Rule{WhenShortUserIntent{Lookup{}}, Quick{}, PinLow{}}
+    ],
     KeepSession{},
     Auto{}}
 
-def mini() -> Group:
-  Group{Luna{}, [Deepseek{}], [], EachTurn{}, AsAgent{}}
+def mini_members() -> List<&2, Model>:
+  [Luna{}, Deepseek{}]
 
-def backups(primary: Model) -> List<&2, Model>:
-  match primary:
-    case Deepseek{}:
-      [Glm{}, Sol{}]
-    case Glm{}:
-      [Sol{}, Opus{}]
-    case Sol{}:
+def primary_of(t: Target) -> Model:
+  match t:
+    case Write{}:
+      Sol{}
+    case Build{}:
+      Opus{}
+    case Think{}:
+      Fable{}
+    case Review{}:
+      Sol{}
+    case Search{}:
+      Glm{}
+    case Quick{}:
+      Deepseek{}
+    case QuickBuild{}:
+      Glm{}
+
+def backups_of(t: Target) -> List<&2, Model>:
+  match t:
+    case Write{}:
       [Glm{}, Opus{}]
-    case Opus{}:
+    case Build{}:
       [Sol{}, Fable{}]
-    case Fable{}:
+    case Think{}:
       [Opus{}, Sol{}]
-    case Luna{}:
-      [Deepseek{}, Sol{}]
+    case Review{}:
+      [Opus{}, Glm{}]
+    case Search{}:
+      [Sol{}, Opus{}]
+    case Quick{}:
+      [Glm{}, Sol{}]
+    case QuickBuild{}:
+      [Sonnet{}, Opus{}]
 
 # Percent: an intent counts when the classifier is at least this sure.
 def intent_sure() -> Nat:
-  60n
+  45n
+
+# Context cap (in tokens) above which Lookup stays on the session's warm model instead of switching to Quick.
+def quick_max_tokens() -> String:
+  "40000"
+
+# Prefix identifying Pi's checkpoint harness requests and substring identifying herdr-core notifications.
+def checkpoint_prefix() -> String:
+  "[Checkpoint request"
+
+def hc_marker() -> String:
+  "<hc"
 
 # The classifier, then the one asked when it cannot answer.
 def classifiers() -> List<&2, String>:
@@ -90,6 +161,8 @@ def ref_of(m: Model) -> String:
       "inco/glm-5.3-flash:fast"
     case Sol{}:
       "codex/gpt-6.2-sol"
+    case Sonnet{}:
+      "claude/claude-sonnet-5-5"
     case Opus{}:
       "claude/claude-opus-5-5"
     case Fable{}:
@@ -97,79 +170,120 @@ def ref_of(m: Model) -> String:
     case Luna{}:
       "codex/gpt-6-luna"
 
+def group_id_of(t: Target) -> String:
+  match t:
+    case Write{}:
+      "write"
+    case Build{}:
+      "build"
+    case Think{}:
+      "think"
+    case Review{}:
+      "review"
+    case Search{}:
+      "search"
+    case Quick{}:
+      "quick"
+    case QuickBuild{}:
+      "quick-build"
+
 def text_of(i: Intent) -> String:
   match i:
-    case Lookup{}:
-      "A question to answer or information to find, with no code to write: what something means, how code or a tool works, where something is, a status, a fact to look up."
-    case Investigate{}:
-      "Find out why something fails or behaves wrongly, debug it, design or write a state machine, or research a question that takes several steps to pin down."
-    case SmallCode{}:
-      "Write or change code for a quick feature or a quick fix, in a few places of code that is already understood."
-    case BigCode{}:
-      "Write or change code for a complex feature: many files or modules, a design still to settle, a new program, a deep refactor."
     case Plan{}:
       "Plan before any code is written: choose an approach or an architecture, write a plan or a spec, split a project into steps."
+    case BigCode{}:
+      "Write or change frontend or UI code (pages, components, styles, layouts, CSS, HTML, React or Astro views), or build a complex feature, multi-file refactor, new program, or production architecture/infra change."
+    case CodeReview{}:
+      "Review or audit existing code, a diff, a pull request, or a branch for bugs, regressions, security issues, or code quality without rewriting it from scratch."
+    case Investigate{}:
+      "Find out why something fails or behaves wrongly, trace state or logs to debug a bug, design a state machine, or research a technical question that takes several steps to pin down."
+    case SmallCode{}:
+      "Write or change code for a quick feature or a quick fix in known code, or run operational tasks (git commit, PR, merge, install or configure tools, edit dotfiles or config files, run scripts or shell actions)."
+    case Lookup{}:
+      "A question to answer or information to find, with no code to write and no changes to make: what something means, how code or a tool works, where something is, a status, a fact to look up."
 
-def same(a: Intent, b: Intent) -> Bool:
+def same_intent(a: Intent, b: Intent) -> Bool:
   match a b:
-    case Lookup{} Lookup{}:
+    case Plan{} Plan{}:
+      True{}
+    case BigCode{} BigCode{}:
+      True{}
+    case CodeReview{} CodeReview{}:
       True{}
     case Investigate{} Investigate{}:
       True{}
     case SmallCode{} SmallCode{}:
       True{}
-    case BigCode{} BigCode{}:
+    case Lookup{} Lookup{}:
       True{}
-    case Plan{} Plan{}:
+    case _ _:
+      False{}
+
+def intent_is(said: Said, want: Intent) -> Bool:
+  match said:
+    case Sure{got}:
+      same_intent(got, want)
+    case _:
+      False{}
+
+def short_non_hc(under_40k: Bool, has_hc: Bool) -> Bool:
+  match under_40k has_hc:
+    case True{} False{}:
       True{}
+    case _ _:
+      False{}
+
+def rule_matches(cond: Match, turn: Turn) -> Bool:
+  match cond turn:
+    case WhenCheckpoint{} Checkpoint{}:
+      True{}
+    case WhenCompact{} Compact{}:
+      True{}
+    case WhenIntent{want} User{said, under_40k, has_hc}:
+      intent_is(said, want)
+    case WhenShortUserIntent{want} User{said, under_40k, has_hc}:
+      Bool.and(short_non_hc(under_40k, has_hc), intent_is(said, want))
     case _ _:
       False{}
 
 type Found is Data:
   Missing{}
-  Found{model: Model}
+  Found{outcome: Outcome}
 
-def choose(hit: Bool, use: Model, later: Found) -> Found:
+def choose(hit: Bool, out: Outcome, later: Found) -> Found:
   match hit:
     case True{}:
-      Found{use}
+      Found{out}
     case False{}:
       later
 
-# The first rule naming the intent: Magpie reads the rules top first.
-def find(rules: List<&2, When>, +i: Intent) -> Found:
+# Top-first rule evaluation, matching Magpie's documented rule procedure.
+def find(rules: List<&2, Rule>, +turn: Turn) -> Found:
   match rules:
     case Nil{}:
       Missing{}
-    case Con{When{j, use}, rest}:
-      choose(same(j, i), use, find(rest, i))
+    case Con{Rule{cond, use, effort}, rest}:
+      choose(rule_matches(cond, turn), Outcome{use, effort}, find(rest, turn))
 
-def counted(said: Said, rules: List<&2, When>) -> Found:
-  match said:
-    case Sure{i}:
-      find(rules, i)
-    case _:
-      Missing{}
-
-# No rule claims the turn: with stays=session the session keeps its model, else routing order takes the first member.
-def unclaimed(stays: Stays, session: Session, first: Model) -> Model:
+# No rule claims the turn: with stays=session the session keeps its group, else routing order takes the first member.
+def unclaimed(stays: Stays, session: Session, first: Target) -> Outcome:
   match stays session:
-    case KeepSession{} On{m}:
-      m
+    case KeepSession{} On{t}:
+      Outcome{t, Inherit{}}
     case _ _:
-      first
+      Outcome{first, Inherit{}}
 
-def settle(found: Found, stays: Stays, session: Session, first: Model) -> Model:
+def settle(found: Found, stays: Stays, session: Session, first: Target) -> Outcome:
   match found:
-    case Found{m}:
-      m
+    case Found{out}:
+      out
     case Missing{}:
       unclaimed(stays, session, first)
 
-# The model a request goes to first, as `magpie group rule help` describes Magpie's procedure.
-def route(g: Group, r: Request) -> Model:
-  match g r:
-    case Group{first, rest, rules, stays, effort} Inside{m}:
-      m
-    case Group{first, rest, rules, stays, effort} Start{said, session}:
-      settle(counted(said, rules), stays, session, first)
+# The group and rule-effort override a request goes to first, as `magpie group rule help` describes Magpie's procedure.
+def route(r: Router, req: Request) -> Outcome:
+  match r req:
+    case Router{first, rest, rules, stays, effort} Inside{t}:
+      Outcome{t, Inherit{}}
+    case Router{first, rest, rules, stays, effort} Start{turn, session}:
+      settle(find(rules, turn), stays, session, first)
