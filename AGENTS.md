@@ -42,11 +42,19 @@
 
 ## Git workflow
 
-- Commit atomically: each commit is a small, self-contained change that builds, passes the tests and breaks
-  nothing. Never bundle unrelated changes in one commit.
-- Push according to the repository's rules (its AGENTS.md, CONTRIBUTING or equivalent). When the repository says
-  nothing, push. When it says pushing is left to a human, commit only and tell the user the commits are waiting to be
-  pushed.
+- Commit everything you change in a repository, as you go: each commit is a small, self-contained change. Never
+  bundle unrelated changes in one commit, and never commit changes you did not make (the user's pending edits).
+- Before each commit, run the fast checks a pre-commit hook would run on what changed: the project's hook when it has
+  one, otherwise its lint and typecheck, or `check-skill.sh` for a skill. They keep a broken commit out without
+  slowing it down; the tests and the build run before a push, as the `gates` skill says.
+- Until a commit is pushed, rewrite it freely: when the user questions a change, fold the correction into the commit
+  it belongs to (`git commit --fixup <commit>` then `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash <base>`, or
+  `--amend` for the last one), so the history holds the agreed change, not its back-and-forth. A pushed commit is
+  never rewritten.
+- Push without asking once you and the user are aligned: the change does what was asked, its gates pass, and the
+  user's latest message on it leaves no open question. A repository whose rules make pushing wait for the user's yes
+  (its AGENTS.md, CONTRIBUTING or skill) keeps that rule: then commit only and tell the user the commits are waiting
+  to be pushed. Dotfiles are saved with `dots -m`, which commits and pushes at once, as the `chezmoi` skill says.
 - Every commit message follows commitlint: the repository's commitlint config when it has one, otherwise the
   Conventional Commits format (`type(scope): subject`) of `@commitlint/config-conventional`.
 
