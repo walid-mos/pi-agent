@@ -1,56 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { formatCall, formatResult, type Theme } from "./mcp-format.ts";
+import { formatResult, type Theme } from "./mcp-format.ts";
 
 /** Tags text with its role; a role outside the visual grammar fails the test, not Pi at run time. */
 const theme: Theme = {
 	fg(role, text) {
-		assert.ok(["toolTitle", "accent", "muted", "toolOutput", "error"].includes(role), `role ${role} is not one of the visual grammar's`);
+		assert.ok(["muted", "toolOutput", "error"].includes(role), `role ${role} is not one of the visual grammar's`);
 		return `<${role}>${text}</${role}>`;
 	},
-	bold: (text) => `**${text}**`,
 };
 
 const text = (t: string) => ({ type: "text", text: t });
-
-test("an e2e open_session call shows its target", () => {
-	assert.equal(formatCall("e2e", "open_session", { target: "firefox" }, theme), "<toolTitle>**e2e open_session**</toolTitle> <accent>firefox</accent>");
-});
-
-test("an e2e call shows the catalog tool it runs and that tool's URL", () => {
-	const line = formatCall("e2e", "call", { session: "01a2", tool: "navigate", args: { url: "http://localhost:5175/" } }, theme);
-	assert.equal(line, "<toolTitle>**e2e navigate**</toolTitle> <accent>http://localhost:5175/</accent>");
-});
-
-test("an e2e tap shows its target node", () => {
-	assert.equal(formatCall("e2e", "call", { tool: "tap", args: { target: "n12006" } }, theme), "<toolTitle>**e2e tap**</toolTitle> <accent>n12006</accent>");
-});
-
-test("an e2e call shows the arguments that sit beside the catalog tool", () => {
-	assert.equal(formatCall("e2e", "call", { session: "01a2", tool: "tap", target: "n42" }, theme), "<toolTitle>**e2e tap**</toolTitle> <accent>n42</accent>");
-	assert.equal(formatCall("e2e", "call", { session: "01a2", tool: "observe" }, theme), "<toolTitle>**e2e observe**</toolTitle>");
-});
-
-test("escape sequences and control characters of an argument are not drawn", () => {
-	const line = formatCall("e2e", "call", { tool: "navigate\x1b[2J", args: { url: "http://localhost:5175/\x1b]0;title\x07\r" } }, theme);
-	assert.equal(line, "<toolTitle>**e2e navigate**</toolTitle> <accent>http://localhost:5175/</accent>");
-});
-
-test("an e2e press shows its key", () => {
-	assert.equal(formatCall("e2e", "call", { tool: "press", args: { key: "Escape" } }, theme), "<toolTitle>**e2e press**</toolTitle> <accent>Escape</accent>");
-});
-
-test("a chrome call on a page shows the page id in muted", () => {
-	assert.equal(formatCall("chrome", "select_page", { pageId: 3 }, theme), "<toolTitle>**chrome select_page**</toolTitle> <muted>page 3</muted>");
-});
-
-test("an unknown argument shape still yields the tool name and never throws", () => {
-	for (const args of [undefined, null, "navigate", 42, [], { tool: 7, args: "x" }, { args: null }]) {
-		assert.equal(formatCall("e2e", "call", args, theme), "<toolTitle>**e2e call**</toolTitle>");
-		assert.match(formatCall("chrome", "list_pages", args, theme), /^<toolTitle>\*\*chrome list_pages\*\*<\/toolTitle>/);
-	}
-});
 
 test("a collapsed chrome console result is one line with the message count", () => {
 	const result = { content: [text("## Console messages\nShowing 1-1 of 1 (Page 1 of 1).\nmsgid=1 [log] probe-click (1 args)")] };
