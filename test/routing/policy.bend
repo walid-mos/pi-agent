@@ -9,6 +9,7 @@ type Model is Data:
   Opus{}
   Fable{}
   Luna{}
+  Hydrogen{}
 
 # Named failover groups routed to by group/router.
 type Target is Data:
@@ -98,7 +99,7 @@ def router() -> Router:
     Auto{}}
 
 def mini_members() -> List<&2, Model>:
-  [Luna{}, Deepseek{}]
+  [Luna{}, Hydrogen{}]
 
 def primary_of(t: Target) -> Model:
   match t:
@@ -169,6 +170,8 @@ def ref_of(m: Model) -> String:
       "claude/claude-fable-5-2"
     case Luna{}:
       "codex/gpt-6-luna"
+    case Hydrogen{}:
+      "agy-tui/gemini-4-hydrogen"
 
 def group_id_of(t: Target) -> String:
   match t:

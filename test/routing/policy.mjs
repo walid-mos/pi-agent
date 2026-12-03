@@ -185,7 +185,7 @@ function $router() {
 }
 
 function $mini_members() {
-  return {$: "Con", "head": {$: "Luna"}, "tail": {$: "Con", "head": {$: "Deepseek"}, "tail": {$: "Nil"}}};
+  return {$: "Con", "head": {$: "Luna"}, "tail": {$: "Con", "head": {$: "Hydrogen"}, "tail": {$: "Nil"}}};
 }
 
 function $primary_of(_t_0) {
@@ -257,8 +257,10 @@ function $ref_of(_m_0) {
     return "claude/claude-opus-5-5";
   } else if (_m_0.$ === "Fable") {
     return "claude/claude-fable-5-2";
-  } else {
+  } else if (_m_0.$ === "Luna") {
     return "codex/gpt-6-luna";
+  } else {
+    return "agy-tui/gemini-4-hydrogen";
   }
 }
 

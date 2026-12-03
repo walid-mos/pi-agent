@@ -133,6 +133,9 @@ def Laws.review_uses_sol_and_fails_over_to_opus_first():
 def Laws.search_uses_glm():
   {==}
 
+def Laws.mini_uses_luna_then_hydrogen():
+  {==}
+
 def Laws.magpie_picks_the_reasoning():
   {==}
 

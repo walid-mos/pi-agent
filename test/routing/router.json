@@ -150,7 +150,7 @@
   "name": "mini",
   "members": [
    "codex/gpt-6-luna",
-   "inco/deepseek-v4.1-flash:fast"
+   "agy-tui/gemini-4-hydrogen"
   ],
   "routing": "order"
  }

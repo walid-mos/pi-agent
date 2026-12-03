@@ -149,6 +149,8 @@ def same_model(a: Policy.Model, b: Policy.Model) -> Bool:
       True{}
     case Policy.Luna{} Policy.Luna{}:
       True{}
+    case Policy.Hydrogen{} Policy.Hydrogen{}:
+      True{}
     case _ _:
       False{}
 
@@ -214,6 +216,9 @@ law review_uses_sol_and_fails_over_to_opus_first:
 
 law search_uses_glm:
   {Policy.primary_of(Policy.Search{}) == Policy.Glm{} : Policy.Model}
+
+law mini_uses_luna_then_hydrogen:
+  {Policy.mini_members() == [Policy.Luna{}, Policy.Hydrogen{}] : List<&2, Policy.Model>}
 
 law magpie_picks_the_reasoning:
   {effort_of(Policy.router()) == Policy.Auto{} : Policy.Effort}
