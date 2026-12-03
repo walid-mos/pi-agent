@@ -23,7 +23,14 @@ export type Call = {
 	executionStarted: boolean;
 	partial: boolean;
 	error: boolean;
+	/** Whether the call's output is shown: Pi's state (`ctrl+o`), unless a click on the call chose otherwise. */
 	expanded: boolean;
+	/** Pi's own expanded state for the call, last seen. */
+	piExpanded: boolean;
+	/** The state a click chose, until Pi's own state changes (`ctrl+o`). */
+	clicked: boolean | undefined;
+	/** The tool renderer's output drawn again for another expanded state, once the call has a result. */
+	redraw: ((expanded: boolean) => void) | undefined;
 	durationMs: number | undefined;
 	result: { content?: { type: string; text?: string }[]; details?: unknown } | undefined;
 	/** The output component of the tool's own renderer (Pi's built-in one, or another extension's). */
@@ -261,20 +268,29 @@ function callLine(call: Call, theme: Theme, inner: number): string {
 /** Indent of a call's body under its line, past the mark. */
 const BODY_INDENT = 2;
 
+/** A drawn run: its lines, and for each line the call it belongs to (none for the frame's edges). */
+export type DrawnRun = { lines: string[]; owners: (Call | undefined)[] };
+
 /** The whole frame of a run of calls, `width` columns wide with Pi's output padding on both sides. */
-export function drawRun(calls: readonly Call[], theme: Theme, width: number): string[] {
+export function drawRun(calls: readonly Call[], theme: Theme, width: number): DrawnRun {
 	const pad = calls[0]?.outputPad ?? 1;
 	const outer = width - 2 * pad;
 	const inner = outer - 4;
-	if (inner < 10) return calls.map((call) => truncateToWidth(callLine(call, theme, width), width));
+	if (inner < 10) return { lines: calls.map((call) => truncateToWidth(callLine(call, theme, width), width)), owners: [...calls] };
 	const margin = " ".repeat(pad);
 	const border = (text: string) => theme.fg("borderMuted", text);
-	const out = [margin + frameTop(legend(calls, theme), outer, border)];
+	const lines = [margin + frameTop(legend(calls, theme), outer, border)];
+	const owners: (Call | undefined)[] = [undefined];
 	const indent = " ".repeat(BODY_INDENT);
 	for (const call of calls) {
-		out.push(margin + framed(callLine(call, theme, inner), inner, border));
-		for (const line of body(call, theme, inner - BODY_INDENT)) out.push(margin + framed(indent + line, inner, border));
+		lines.push(margin + framed(callLine(call, theme, inner), inner, border));
+		owners.push(call);
+		for (const line of body(call, theme, inner - BODY_INDENT)) {
+			lines.push(margin + framed(indent + line, inner, border));
+			owners.push(call);
+		}
 	}
-	out.push(margin + frameBottom("", "", outer, border));
-	return out;
+	lines.push(margin + frameBottom("", "", outer, border));
+	owners.push(undefined);
+	return { lines, owners };
 }

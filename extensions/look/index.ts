@@ -15,7 +15,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext, Theme, ToolRenderers } from "@earendil-works/pi-coding-agent";
-import { type Component, Container } from "@earendil-works/pi-tui";
+import { type Component, Container, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
 
 import { FrameEditor } from "./editor.ts";
 import { footer } from "./footer.ts";
@@ -109,13 +109,42 @@ export default function look(pi: ExtensionAPI) {
 		readBranch(ctx);
 	});
 
-	/** Draws the run of its call when that call opens the run, and nothing otherwise. */
+	/** Shows or hides a call's output by a click, until Pi's own state for it changes. */
+	const setExpanded = (call: Call, expanded: boolean) => {
+		if (!call.redraw) return;
+		call.clicked = expanded;
+		call.expanded = expanded;
+		call.redraw(expanded);
+	};
+
+	/**
+	 * Draws the run of its call when that call opens the run, and nothing otherwise. Pi expands the row that is
+	 * clicked, which for a whole run is always its first call, so the run takes the click: a call's lines expand or
+	 * collapse that call, the title the whole run.
+	 */
 	class Run implements Component {
+		private owners: (Call | undefined)[] = [];
+		private run: Call[] = [];
 		constructor(readonly id: string) {}
 		render(width: number): string[] {
-			const run = (runs.get(this.id) ?? [this.id]).flatMap((id) => calls.get(id) ?? []);
-			if (!theme || run[0]?.id !== this.id) return [];
-			return drawRun(run, theme, width);
+			this.run = (runs.get(this.id) ?? [this.id]).flatMap((id) => calls.get(id) ?? []);
+			if (!theme || this.run[0]?.id !== this.id) {
+				this.owners = [];
+				return [];
+			}
+			const drawn = drawRun(this.run, theme, width);
+			this.owners = drawn.owners;
+			return drawn.lines;
+		}
+		handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
+			if (event.type !== "click" || event.button !== "left" || event.y < 0 || event.y >= this.owners.length) return undefined;
+			const owner = this.owners[event.y];
+			if (owner) setExpanded(owner, !owner.expanded);
+			else if (event.y === 0) {
+				const expand = this.run.some((call) => !call.expanded);
+				for (const call of this.run) setExpanded(call, expand);
+			}
+			return { handled: true };
 		}
 		invalidate(): void {}
 	}
@@ -126,14 +155,21 @@ export default function look(pi: ExtensionAPI) {
 		Object.assign(Object.create(context) as T, { lastComponent });
 
 	const record = (name: string, context: ToolRenderContext): Call => {
-		const seen = calls.get(context.toolCallId) ?? { id: context.toolCallId, name, partial: false, result: undefined, output: undefined };
+		const seen = calls.get(context.toolCallId) ?? {
+			id: context.toolCallId, name, partial: false, result: undefined, output: undefined,
+			piExpanded: context.expanded, clicked: undefined, redraw: undefined,
+		};
+		// Pi's own state changing (`ctrl+o`) overrides what a click chose.
+		const clicked = seen.piExpanded === context.expanded ? seen.clicked : undefined;
 		const call: Call = Object.assign(seen, {
 			args: (context.args ?? {}) as Record<string, unknown>,
 			cwd: context.cwd,
 			outputPad: context.outputPad,
 			executionStarted: context.executionStarted,
 			error: context.isError,
-			expanded: context.expanded,
+			piExpanded: context.expanded,
+			clicked,
+			expanded: clicked ?? context.expanded,
 			durationMs: context.durationMs,
 		});
 		calls.set(call.id, call);
@@ -160,8 +196,10 @@ export default function look(pi: ExtensionAPI) {
 				const call = record(toolName, context);
 				call.result = result as Call["result"];
 				call.partial = options.isPartial;
-				call.expanded = options.expanded;
-				call.output = own?.renderResult?.(result, options, rowTheme, forInner(context, call.output));
+				call.redraw = (expanded) => {
+					call.output = own?.renderResult?.(result, { ...options, expanded }, rowTheme, forInner(context, call.output));
+				};
+				call.redraw(call.expanded);
 				return nothing;
 			},
 		};
