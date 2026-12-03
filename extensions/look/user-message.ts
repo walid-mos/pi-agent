@@ -44,10 +44,8 @@ export function drawUserMessages(theme: () => Theme): void {
 		const edge = `${" ".repeat(pad)}${fill(" ".repeat(band))}`;
 		rows.unshift(edge);
 		rows.push(edge);
-		if (rows.length) {
-			rows[0] = ZONE_START + rows[0];
-			rows[rows.length - 1] = ZONE_END + rows[rows.length - 1];
-		}
+		rows[0] = ZONE_START + rows[0];
+		rows[rows.length - 1] = ZONE_END + rows[rows.length - 1];
 		drawn.set(this, { width, text: this.text, colors: current.colors, lines: rows });
 		return rows;
 	};

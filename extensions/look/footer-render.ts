@@ -32,7 +32,6 @@ export type FooterModel = {
 	frame: number;
 	busy: boolean;
 	cwd: string;
-	home: string;
 	git: GitView;
 	sessionName: string | undefined;
 	/** The model selected in Pi: a Magpie routing group or any other model. */

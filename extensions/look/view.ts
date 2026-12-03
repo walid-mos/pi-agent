@@ -69,7 +69,7 @@ function shortPath(path: string, cwd: string): string {
 	return path.startsWith(home) ? `~${path.slice(home.length)}` : path;
 }
 
-export function formatDuration(ms: number): string {
+function formatDuration(ms: number): string {
 	return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`;
 }
 

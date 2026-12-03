@@ -15,7 +15,6 @@
  * Colors come from the theme (see footer-render.ts). `/footer` switches between this footer and Pi's own.
  */
 
-import { homedir } from "node:os";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
@@ -243,7 +242,6 @@ export function footer(pi: ExtensionAPI): FooterState {
 			frame,
 			busy: activity.kind === "busy",
 			cwd: ctx?.cwd ?? process.cwd(),
-			home: homedir(),
 			git,
 			sessionName: ctx?.sessionManager.getSessionName(),
 			model: model ? { provider: model.provider, id: model.id } : undefined,

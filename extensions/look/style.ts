@@ -27,13 +27,11 @@ export const GLYPHS = {
 	running: "◌",
 	// footer
 	pi: "π",
-	repo: "", //  octicons repo
 	folder: "", //  folder
 	branch: "", //  git branch
 	commit: "", //  git commit
 	bolt: "", //  speed
 	clock: "", //  time to first token
-	gauge: "", //  subscription quota
 	thinking: "", //  thinking level
 	session: "", //  session name
 	warning: "", //  error reading git
@@ -101,7 +99,7 @@ export function paletteOf(theme: Theme): Palette {
 let defaults: Theme | undefined;
 
 /** The terminal's background and text colors, as the terminal reports them (Pi guesses them when it does not). */
-export function terminalColors(theme: Theme): { background: Color; foreground: Color } {
+function terminalColors(theme: Theme): { background: Color; foreground: Color } {
 	defaults ??= new Theme(
 		{ text: "", muted: "", thinkingXhigh: "" } as ConstructorParameters<typeof Theme>[0],
 		{ userMessageBg: "", selectedBg: "" } as ConstructorParameters<typeof Theme>[1],
