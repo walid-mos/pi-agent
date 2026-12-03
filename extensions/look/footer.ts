@@ -1,12 +1,12 @@
 /**
- * footer — replaces Pi's footer with a powerline one and gives the working loader a comet that sweeps its rail.
+ * The footer: replaces Pi's footer with look's and gives the working loader a comet that sweeps its rail.
  *
- * Left: the repository (name, branch, divergence from upstream, staged / modified / untracked / conflicted files,
- * stash, size of the uncommitted diff), then the path, the remote and the last commit. Right: the generation speed
- * (live while a response streams, then the exact rate with a sparkline of the latest responses), the model selected
- * in Pi and, for a Magpie routing group, the model Magpie actually routed the latest request to, read from the
- * `x-magpie-model` response header at each request; then the thinking level, the context window, tokens, cache hits
- * and the upstream subscription quotas Magpie passes through.
+ * What it reads: the repository (name, branch, divergence from upstream, staged / modified / untracked / conflicted
+ * files, stash, size of the uncommitted diff, last commit), the generation speed (live while a response streams, then
+ * the exact rate of the latest responses), the model selected in Pi and, for a Magpie routing group, the model Magpie
+ * actually routed the latest request to, read from the `x-magpie-model` response header at each request; then the
+ * thinking level, the context window, tokens, cache hits and the upstream subscription quotas Magpie passes through.
+ * Where each is drawn is said in footer-render.ts.
  *
  * The routed model is also written to the assistant message as `responseModel`, Pi's field for the model that
  * answered, which Magpie's body leaves at the group's id: a resumed session shows it at once, and Pi's per-model usage
@@ -143,7 +143,10 @@ function routesOnBranch(ctx: ExtensionContext): Map<string, Route> {
 	return routes;
 }
 
-export function footer(pi: ExtensionAPI): void {
+/** What the footer knows, read by the input box for its context gauge and its hints. */
+export type FooterState = { snapshot(): FooterModel };
+
+export function footer(pi: ExtensionAPI): FooterState {
 	let ctx: ExtensionContext | undefined;
 	/** Only the TUI draws a footer and a loader; print and RPC modes get nothing from this extension. */
 	let interactive = false;
@@ -229,7 +232,7 @@ export function footer(pi: ExtensionAPI): void {
 		render();
 	}
 
-	function snapshot(statuses: ReadonlyMap<string, string>): FooterModel {
+	function snapshot(statuses: ReadonlyMap<string, string> = new Map()): FooterModel {
 		const now = Date.now();
 		const model = ctx?.model;
 		const route = model ? routes.get(`${model.provider}/${model.id}`) : undefined;
@@ -376,7 +379,7 @@ export function footer(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("footer", {
-		description: "Switch between the powerline footer and Pi's own",
+		description: "Switch between look's footer and Pi's own",
 		handler: async (_args, current) => {
 			enabled = !enabled;
 			if (enabled) install(current);
@@ -384,7 +387,9 @@ export function footer(pi: ExtensionAPI): void {
 				current.ui.setFooter(undefined);
 				requestRender = undefined;
 			}
-			current.ui.notify(enabled ? "Powerline footer" : "Pi's footer", "info");
+			current.ui.notify(enabled ? "look's footer" : "Pi's footer", "info");
 		},
 	});
+
+	return { snapshot: () => snapshot() };
 }
