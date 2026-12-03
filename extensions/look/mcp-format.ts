@@ -7,7 +7,7 @@
 
 import { stripVTControlCharacters } from "node:util";
 
-export type Role = "muted" | "toolOutput" | "error";
+type Role = "muted" | "toolOutput" | "error";
 
 export type Theme = { fg(role: Role, text: string): string };
 

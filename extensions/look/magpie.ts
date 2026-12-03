@@ -8,7 +8,7 @@
  */
 
 /** Response headers as Pi gives them to `after_provider_response`: names in lowercase. */
-export type Headers = Readonly<Record<string, string>>;
+type Headers = Readonly<Record<string, string>>;
 
 export type Route = { model: string; provider: string | undefined };
 

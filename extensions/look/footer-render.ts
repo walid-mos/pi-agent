@@ -68,7 +68,7 @@ const THINKING_TOKENS = {
 	max: "thinkingMax",
 } as const;
 
-export type ThinkingLevel = keyof typeof THINKING_TOKENS;
+type ThinkingLevel = keyof typeof THINKING_TOKENS;
 
 function formatAge(ms: number): string {
 	const seconds = Math.max(0, Math.round(ms / 1000));

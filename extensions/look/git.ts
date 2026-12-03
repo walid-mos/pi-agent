@@ -10,12 +10,12 @@ import { basename } from "node:path";
 // git answers in milliseconds on an ordinary repository; past this it is stuck on a lock or a huge worktree.
 const TIMEOUT_MS = 8_000;
 
-export type Head =
+type Head =
 	| { kind: "branch"; name: string; oid: string }
 	| { kind: "detached"; oid: string }
 	| { kind: "unborn"; name: string }; // `git init` done, no commit yet
 
-export type Status = {
+type Status = {
 	head: Head;
 	upstream: string | undefined;
 	ahead: number;
@@ -27,9 +27,9 @@ export type Status = {
 	conflicted: number;
 };
 
-export type Diff = { insertions: number; deletions: number };
-export type Remote = { host: string; path: string };
-export type Commit = { hash: string; subject: string; time: number };
+type Diff = { insertions: number; deletions: number };
+type Remote = { host: string; path: string };
+type Commit = { hash: string; subject: string; time: number };
 
 export type Repo =
 	| { kind: "none" } // the directory is in no repository
