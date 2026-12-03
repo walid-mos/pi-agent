@@ -30,8 +30,8 @@ The runtime Bend generates into `policy.mjs` carries the license in `proofs/chec
 
 ## Compaction
 
-`extensions/checkpoint` replaces Pi's compaction. Past a context ceiling chosen with `/ceiling`, for one session or
-as the default kept in the machine-local `checkpoint.json`, it replaces older context with a checkpoint, and
+`extensions/checkpoint` replaces Pi's compaction. Before the context reaches a ceiling chosen with `/ceiling`, for one
+session or as the default kept in the machine-local `checkpoint.json`, it replaces older context with a checkpoint, and
 `history_read` reads the originals back; `/checkpoint` shows its state. Pi's own compaction keeps its default
 `compaction.reserveTokens`, so it fires only at the edge of a model's window, and the extension answers it too: a
 reserve set in `settings.json` would lower the highest ceiling `/ceiling` offers. How it works is in the header of

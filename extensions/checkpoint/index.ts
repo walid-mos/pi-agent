@@ -3,9 +3,10 @@
  *
  * Below the ceiling, old long tool results are stubbed by code (pruning, no model call). Past the summary threshold,
  * a checkpoint is written in the background on the unchanged conversation, so its request reuses the prompt cache,
- * and held until the ceiling, an idle period past the cache lifetime, or a model change; it is then committed at a
- * turn end, without stopping the run. None is written while it would free less than a pruning step, and a held one is
- * written again when what came after it would leave the context past the summary threshold. A checkpoint is the frozen chunk index, the ledger copied by code from the
+ * and committed at the first turn end after it is written, without stopping the run; with no turn end to come, it is
+ * applied after an idle period past the cache lifetime or a model change. The ceiling is where the session waits for
+ * one. None is written while it would free less than a pruning step, and a held one is written again when what came
+ * after it would leave the context past the summary threshold. A checkpoint is the frozen chunk index, the ledger copied by code from the
  * original entries, and the model's state note; history_read and history_search read the originals back.
  *
  * Pi's own compaction stays enabled at its default reserve as the hard stop: session_before_compact always answers

@@ -2,8 +2,8 @@
  * The checkpoint state machine: its one `Phase` type and every transition, in this file only.
  *
  *   growing ──(context ≥ summary threshold, at a turn end)──▶ precomputing ──(valid)──▶ ready
- *   ready ──(context ≥ ceiling, at a turn end)──▶ checkpoint committed ──▶ growing
- *   ready ──(idle past the cache lifetime, cache warming stopped, or model changed while idle)──▶ applying ──▶ growing
+ *   ready ──(the next turn end)──▶ checkpoint committed ──▶ growing
+ *   ready ──(no turn end: idle past the cache lifetime, cache warming stopped, or model changed while idle)──▶ applying ──▶ growing
  *   precomputing or growing ──(context ≥ ceiling)──▶ building (the session waits) ──▶ committed or failed
  *   any failure ──▶ growing with one more failure; the third in a row ──▶ halted (manual /compact still works)
  *
@@ -184,22 +184,25 @@ export class Machine {
 		return lines.join("\n");
 	}
 
-	/** turn_end: prune, start the background checkpoint, or commit one at the ceiling. */
+	/** turn_end: prune, start the background checkpoint, commit the one that is ready, or force one at the ceiling. */
 	async onTurnEnd(event: TurnEndEvent, ctx: ExtensionContext): Promise<TurnEndEventResult | undefined> {
 		const tokens = ctx.getContextUsage()?.tokens;
 		const thresholds = this.thresholds(ctx);
 		if (tokens === null || tokens === undefined || !thresholds || !ctx.model) return undefined;
 		if (event.outcome !== "completed") return undefined;
 
-		// A checkpoint held after a model change is applied at once; one still being written is not waited for.
-		const early = this.phase.kind === "ready" ? this.phase.applyEarly : undefined;
-		if ((tokens >= thresholds.ceiling || early) && this.phase.kind !== "halted") {
+		// A ready checkpoint is committed at the first turn end: what is added while it waits stays verbatim after it,
+		// unpruned, and every request until then resends the context it replaces. One still being written is not waited for.
+		const held = this.phase.kind === "ready" ? this.phase : undefined;
+		if (held && tokens < thresholds.ceiling) {
+			const why = this.heldRejection(ctx, held.checkpoint, tokens, thresholds, false);
+			if (!why) return this.commit(event, ctx, held.checkpoint, tokens, held.applyEarly);
+			// Below the ceiling nothing forces a checkpoint in: the run goes on, and the next one is written in the background.
+			this.discardHeld(ctx, why);
+		}
+		if (tokens >= thresholds.ceiling && this.phase.kind !== "halted") {
 			const checkpoint = await this.obtain(ctx, tokens, thresholds, "foreground");
-			if (checkpoint) {
-				this.to({ kind: "growing" });
-				ctx.ui.notify(this.appliedMessage(ctx, checkpoint, tokens, early), "info");
-				return { entries: [...event.entries, this.compactionDraft(checkpoint)] };
-			}
+			if (checkpoint) return this.commit(event, ctx, checkpoint, tokens, held?.applyEarly);
 			// No checkpoint at the ceiling: pruning is what can still make room. No new checkpoint is started on this
 			// same context, which would only repeat the one that just failed or found too little.
 			return this.pruneIfDue(event, ctx, tokens, thresholds);
@@ -217,6 +220,13 @@ export class Machine {
 			this.startJob(ctx, thresholds, "background");
 		}
 		return undefined;
+	}
+
+	/** Commits a checkpoint at this turn end: the run goes on, and its next request starts from the checkpoint. */
+	private commit(event: TurnEndEvent, ctx: ExtensionContext, checkpoint: Checkpoint, tokens: number, reason: string | undefined): TurnEndEventResult {
+		this.to({ kind: "growing" });
+		ctx.ui.notify(this.appliedMessage(ctx, checkpoint, tokens, reason), "info");
+		return { entries: [...event.entries, this.compactionDraft(checkpoint)] };
 	}
 
 	private pruneIfDue(event: TurnEndEvent, ctx: ExtensionContext, tokens: number, thresholds: Thresholds): TurnEndEventResult | undefined {
@@ -322,11 +332,11 @@ export class Machine {
 		ctx.ui.notify(`Applying the held checkpoint: ${reason}.`, "info");
 		ctx.compact({
 			// Pi can refuse before asking this extension ("Nothing to compact" when the context is within its own
-			// keepRecentTokens): the checkpoint is not at fault, so it stays held for the ceiling and no failure counts.
+			// keepRecentTokens): the checkpoint is not at fault, so it stays held for the next turn end and no failure counts.
 			onError: (error) => {
 				if (this.phase.kind !== "applying" || this.phase.checkpoint !== checkpoint) return;
 				this.to({ kind: "ready", checkpoint });
-				ctx.ui.notify(`Pi did not apply the held checkpoint while idle (${error.message}); it is applied at the ceiling instead.`, "warning");
+				ctx.ui.notify(`Pi did not apply the held checkpoint while idle (${error.message}); it is applied at the next turn end instead.`, "warning");
 			},
 		});
 	}
@@ -516,9 +526,9 @@ export class Machine {
 		};
 	}
 
-	private appliedMessage(ctx: ExtensionContext, checkpoint: Checkpoint, tokens: number, early: string | undefined): string {
+	private appliedMessage(ctx: ExtensionContext, checkpoint: Checkpoint, tokens: number, reason: string | undefined): string {
 		const after = tokensAfter(checkpoint, ctx.sessionManager.buildSessionProjection(), tokens);
 		const chunks = checkpoint.details.chunks.length;
-		return `Checkpoint applied${early ? ` (${early})` : ""}: ${formatTokens(tokens)} → ${after === undefined ? "a size not estimated" : `about ${formatTokens(after)}`} tokens, ${chunks} chunk${chunks === 1 ? "" : "s"} indexed.`;
+		return `Checkpoint applied${reason ? ` (${reason})` : ""}: ${formatTokens(tokens)} → ${after === undefined ? "a size not estimated" : `about ${formatTokens(after)}`} tokens, ${chunks} chunk${chunks === 1 ? "" : "s"} indexed.`;
 	}
 }
