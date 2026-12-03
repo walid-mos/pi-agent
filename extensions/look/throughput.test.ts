@@ -1,6 +1,6 @@
 // Tests of the footer's generation speed: a live estimate while a response streams, the exact rate once it ends.
 //
-// Run: node --test ~/.pi/agent/extensions/footer/
+// Run: node --test ~/.pi/agent/extensions/look/
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

@@ -1,6 +1,6 @@
 // Tests of reading Magpie's routing decision and the upstream quotas from a response's headers.
 //
-// Run: node --test ~/.pi/agent/extensions/footer/
+// Run: node --test ~/.pi/agent/extensions/look/
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
