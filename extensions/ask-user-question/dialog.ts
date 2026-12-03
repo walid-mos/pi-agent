@@ -1,6 +1,6 @@
 import { type ExtensionContext, getSelectListTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import { Editor, Key, matchesKey, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
-import { framed, frameBottom, frameTop, rule } from "../look/style.ts";
+import { framed, frameBottom, frameTop, GLYPHS, rule } from "../look/style.ts";
 import { type Answer, type AskResult, type InitialState, type Question, terminalText } from "./questionnaire.ts";
 
 export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], initial: InitialState | undefined, signal: AbortSignal | undefined) {
@@ -9,8 +9,9 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 	return ctx.ui.custom<AskResult>((tui, theme, keys, done) => {
 		const answers = new Map(initial?.answers.map((answer) => [answer.id, answer]));
 		const drafts = new Map(initial?.pending?.map((draft) => [draft.id, draft]));
-		const firstUnanswered = questions.findIndex(({ id }) => !answers.has(id));
-		let tab = firstUnanswered === -1 ? questions.length : firstUnanswered;
+		const firstUnanswered = () => questions.findIndex(({ id }) => !answers.has(id));
+		const start = firstUnanswered();
+		let tab = start === -1 ? questions.length : start;
 		let cursor = 0;
 		let focused = false;
 		// Cursor positions: the option list from 0, the free-text row after it, the discuss
@@ -24,8 +25,9 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 		let selected = new Set<string>();
 		// Its border rows are cut off and it has no autocomplete, so neither colour is ever drawn.
 		const editor = new Editor(tui, { borderColor: (text) => text, selectList: getSelectListTheme() });
+		const syncFocus = () => { editor.focused = focused && editing(); };
 		const refresh = () => {
-			editor.focused = focused && editing();
+			syncFocus();
 			tui.requestRender();
 		};
 		const saveDraft = (question: Question) => drafts.set(question.id, {
@@ -124,13 +126,13 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 		 */
 		const writeRows = (question: Question, width: number): string[] => {
 			const typed = editor.getExpandedText().trim();
-			const tick = question.multiSelect ? (typed ? "[x] " : "[ ] ") : "";
+			const tick = question.multiSelect ? box(!!typed) : "";
 			const prefix = `${tick}${question.options.length ? `${question.options.length + 1}. ` : ""}`;
 			if (!editing(question)) {
 				const shown = typed ? terminalText(typed).replace(/\s+/g, " ") : theme.fg("muted", "Write your own answer");
 				return [`  ${prefix}${shown}`];
 			}
-			const lead = theme.fg("accent", `› ${prefix}`);
+			const lead = theme.fg("accent", `${GLYPHS.prompt} ${prefix}`);
 			const indent = 2 + visibleWidth(prefix);
 			const lines = editor.render(Math.max(MIN_EDITOR_WIDTH, width - indent)).slice(1, -1).map((line) => line.replace(/ +$/, ""));
 			if (!typed) return [`${lead}${lines[0] ?? ""}${theme.fg("dim", "Write your answer…")}`];
@@ -139,7 +141,7 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 
 		return {
 			get focused() { return focused; },
-			set focused(value: boolean) { focused = value; editor.focused = value && editing(); },
+			set focused(value: boolean) { focused = value; syncFocus(); },
 			invalidate() { editor.invalidate(); },
 			render(width: number) {
 				const question = questions[tab];
@@ -147,23 +149,22 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 				const outer = Math.max(5, width - 2);
 				const inner = outer - 4;
 				const border = (text: string) => theme.fg("borderAccent", text);
-				const tabs = questions.length > 1 ? [...questions.map(({ id, label }, index) => {
-					const name = terminalText(label);
-					if (index === tab) return theme.fg("accent", theme.bold(`● ${name}`));
-					return answers.has(id) ? theme.fg("success", `✓ ${name}`) : theme.fg("muted", `○ ${name}`);
-				}), tab === questions.length ? theme.fg("accent", theme.bold("● Review")) : theme.fg("muted", "○ Review")].join("   ") : undefined;
+				const tabLabel = (name: string, index: number, answered: boolean) => index === tab
+					? theme.fg("accent", theme.bold(`● ${name}`))
+					: answered ? theme.fg("success", `${GLYPHS.ok} ${name}`) : theme.fg("muted", `○ ${name}`);
+				const tabs = questions.length > 1 ? [
+					...questions.map(({ id, label }, index) => tabLabel(terminalText(label), index, answers.has(id))),
+					tabLabel("Review", questions.length, false),
+				].join("   ") : undefined;
 				const body = question ? [
 					theme.bold(terminalText(question.prompt)), "",
 					...question.options.flatMap((option, index) => {
-						const marker = question.multiSelect ? (selected.has(option.value) ? "[x] " : "[ ] ") : "";
+						const marker = question.multiSelect ? box(selected.has(option.value)) : "";
 						const suffix = option.recommended ? theme.fg("success", "  recommended") : "";
 						return [optionLine(theme, cursor === index, `${marker}${index + 1}. ${terminalText(option.label)}${suffix}`),
 							...(option.description ? [theme.fg("muted", `     ${terminalText(option.description)}`)] : [])];
 					}),
 				] : questions.map(({ id, label }) => `${theme.bold(terminalText(label))}  ${terminalText(answers.get(id)?.label ?? "Unanswered")}`);
-				// Discussing is not an answer: it sits below a rule, apart from the choices.
-				const discuss = question ? [rule(theme, inner), optionLine(theme, cursor === discussRow(question),
-					`${theme.fg("mdHeading", "↗")} Not sure yet? Discuss it in chat first${theme.fg("dim", "  · pauses the questionnaire, keeps your answers")}`)] : [];
 				const help = !question
 					? answers.size === questions.length ? "enter submit · esc cancel" : "enter go to unanswered · esc cancel"
 					: editing()
@@ -171,11 +172,16 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 						: `${question.multiSelect ? "space toggle · enter confirm" : "↑↓ move · enter choose"}${questions.length > 1 ? " · tab next" : ""} · esc cancel`;
 				const title = question ? (questions.length > 1 ? `question ${tab + 1} of ${questions.length}` : "question") : "review";
 				const rows = [...(tabs ? [tabs, ""] : []), ...body].flatMap((line) => line ? wrapTextWithAnsi(line, inner) : [""]);
-				const typedRows = question ? writeRows(question, inner) : [];
-				const discussRows = discuss.flatMap((line) => wrapTextWithAnsi(line, inner));
+				// Discussing is not an answer: it sits below a rule, apart from the choices.
+				const questionRows = question ? [
+					...writeRows(question, inner), "",
+					...[rule(theme, inner), optionLine(theme, cursor === discussRow(question),
+						`${theme.fg("mdHeading", "↗")} Not sure yet? Discuss it in chat first${theme.fg("dim", "  · pauses the questionnaire, keeps your answers")}`)]
+						.flatMap((line) => wrapTextWithAnsi(line, inner)),
+				] : [];
 				return [
 					frameTop(theme.fg("accent", title), outer, border),
-					...[...rows, ...typedRows, ...(discussRows.length ? ["", ...discussRows] : [])].map((line) => framed(line, inner, border)),
+					...[...rows, ...questionRows].map((line) => framed(line, inner, border)),
 					frameBottom("", theme.fg("muted", help), outer, border),
 				].map((line) => ` ${line}`);
 			},
@@ -193,9 +199,11 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 					const count = questions.length + 1;
 					enterTab((tab + count + (matchesKey(data, Key.tab) ? 1 : -1)) % count);
 				} else if (!question) {
-					const unanswered = questions.findIndex(({ id }) => !answers.has(id));
-					if (confirm && unanswered === -1) done({ questions, answers: collected(), cancelled: false });
-					else if (confirm) enterTab(unanswered);
+					if (confirm) {
+						const unanswered = firstUnanswered();
+						if (unanswered === -1) done({ questions, answers: collected(), cancelled: false });
+						else enterTab(unanswered);
+					}
 				} else if (editing(question)) {
 					// Leave the editor from its first or last row, as the archived input controller did.
 					const at = editor.getCursor();
@@ -230,6 +238,10 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 /** Pi's editor needs room for a wide character and its cursor cell. */
 const MIN_EDITOR_WIDTH = 3;
 
+function box(ticked: boolean): string {
+	return ticked ? "[x] " : "[ ] ";
+}
+
 function optionLine(theme: Theme, active: boolean, text: string): string {
-	return active ? theme.fg("accent", `› ${text}`) : `  ${text}`;
+	return active ? theme.fg("accent", `${GLYPHS.prompt} ${text}`) : `  ${text}`;
 }
