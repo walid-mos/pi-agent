@@ -5,7 +5,7 @@
  */
 
 import { CustomEditor, type CustomEditorOptions, type KeybindingsManager, type Theme } from "@earendil-works/pi-coding-agent";
-import { type EditorTheme, type TUI, type TuiMouseEvent, type TuiMouseEventResult, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { type EditorTheme, type TUI, type TuiMouseEvent, type TuiMouseEventResult, truncateToWidth } from "@earendil-works/pi-tui";
 
 import type { FooterState } from "./footer.ts";
 import { contextGauge } from "./footer-render.ts";
@@ -66,9 +66,8 @@ export class FrameEditor extends CustomEditor {
 			} else if (section === "text") {
 				const lead = first ? this.borderColor(GLYPHS.prompt) : " ";
 				first = false;
-				const fitted = truncateToWidth(line, inner, "");
-				const pad = " ".repeat(Math.max(0, inner - visibleWidth(fitted)));
-				out.push(`${this.borderColor(GLYPHS.vertical)} ${lead} ${fitted}${pad} ${this.borderColor(GLYPHS.vertical)}`);
+				const fitted = truncateToWidth(line, inner, "", true);
+				out.push(`${this.borderColor(GLYPHS.vertical)} ${lead} ${fitted} ${this.borderColor(GLYPHS.vertical)}`);
 			} else {
 				// The autocomplete list, under the text it completes.
 				out.push(" ".repeat(LEFT) + line);

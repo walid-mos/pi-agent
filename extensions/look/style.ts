@@ -204,8 +204,8 @@ export function frameBottom(left: string, right: string, width: number, border: 
 
 /** One line inside a frame: its border, `content` cut or padded to `inner` columns, its border. */
 export function framed(content: string, inner: number, border: (text: string) => string): string {
-	const fitted = truncateToWidth(content, inner, GLYPHS.ellipsis);
-	return `${border(GLYPHS.vertical)} ${fitted}${" ".repeat(Math.max(0, inner - visibleWidth(fitted)))} ${border(GLYPHS.vertical)}`;
+	const fitted = truncateToWidth(content, inner, GLYPHS.ellipsis, true);
+	return `${border(GLYPHS.vertical)} ${fitted} ${border(GLYPHS.vertical)}`;
 }
 
 /** A dotted rule across a frame's inside, setting apart what is not one of the choices above it. */
