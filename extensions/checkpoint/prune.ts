@@ -32,11 +32,12 @@ function tailIndex(projection: SessionProjection, tailTokens: number): number {
 	return index;
 }
 
-export function pruneBatch(projection: SessionProjection, tailTokens: number): PruneBatch {
+/** Stubs the long tool results from the projected entry `from` up to the recent context of `tailTokens`. */
+export function pruneBatch(projection: SessionProjection, tailTokens: number, from = 0): PruneBatch {
 	const drafts: ContextEditEntryDraft[] = [];
 	let savedChars = 0;
 	const end = tailIndex(projection, tailTokens);
-	for (const { sourceEntry, messages } of projection.entries.slice(0, end)) {
+	for (const { sourceEntry, messages } of projection.entries.slice(from, end)) {
 		if (sourceEntry.type !== "message" || messages.length !== 1) continue;
 		const message = messages[0] as unknown as { role: string; toolName?: string; isError?: boolean; content: unknown };
 		if (message.role !== "toolResult") continue;

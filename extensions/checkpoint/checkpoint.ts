@@ -363,15 +363,16 @@ export async function buildCheckpoint(input: BuildInput): Promise<Checkpoint> {
  * Context size once the checkpoint is applied to the projection as it is now, in the unit of `contextTokens` (the
  * provider's count). The span replaced is measured now, since pruning may have shrunk it after the build, and Pi's
  * estimate is scaled by the provider's count of the same context: the two differ by a model-dependent factor.
+ * `prunedTokens` is what the stubs committed with the checkpoint take out of the span it keeps.
  * Undefined when the checkpoint's first kept entry is not in the projection.
  */
-export function tokensAfter(checkpoint: Checkpoint, projection: SessionProjection, contextTokens: number): number | undefined {
+export function tokensAfter(checkpoint: Checkpoint, projection: SessionProjection, contextTokens: number, prunedTokens = 0): number | undefined {
 	const cut = projection.entries.findIndex((entry) => entry.sourceEntry.id === checkpoint.firstKeptEntryId);
 	if (cut < 0) return undefined;
 	let estimated = 0;
 	for (const message of projection.messages) estimated += estimateTokens(message);
 	if (estimated === 0) return undefined;
-	const after = estimated - projectedTokens(projection, 0, cut) + checkpoint.tokensCheckpoint;
+	const after = estimated - projectedTokens(projection, 0, cut) + checkpoint.tokensCheckpoint - prunedTokens;
 	return Math.round((after * contextTokens) / estimated);
 }
 

@@ -196,13 +196,13 @@ export class Machine {
 		const held = this.phase.kind === "ready" ? this.phase : undefined;
 		if (held && tokens < thresholds.ceiling) {
 			const why = this.heldRejection(ctx, held.checkpoint, tokens, thresholds, false);
-			if (!why) return this.commit(event, ctx, held.checkpoint, tokens, held.applyEarly);
+			if (!why) return this.commit(event, ctx, held.checkpoint, tokens, thresholds, held.applyEarly);
 			// Below the ceiling nothing forces a checkpoint in: the run goes on, and the next one is written in the background.
 			this.discardHeld(ctx, why);
 		}
 		if (tokens >= thresholds.ceiling && this.phase.kind !== "halted") {
 			const checkpoint = await this.obtain(ctx, tokens, thresholds, "foreground");
-			if (checkpoint) return this.commit(event, ctx, checkpoint, tokens, held?.applyEarly);
+			if (checkpoint) return this.commit(event, ctx, checkpoint, tokens, thresholds, held?.applyEarly);
 			// No checkpoint at the ceiling: pruning is what can still make room. No new checkpoint is started on this
 			// same context, which would only repeat the one that just failed or found too little.
 			return this.pruneIfDue(event, ctx, tokens, thresholds);
@@ -222,11 +222,23 @@ export class Machine {
 		return undefined;
 	}
 
-	/** Commits a checkpoint at this turn end: the run goes on, and its next request starts from the checkpoint. */
-	private commit(event: TurnEndEvent, ctx: ExtensionContext, checkpoint: Checkpoint, tokens: number, reason: string | undefined): TurnEndEventResult {
+	/**
+	 * Commits a checkpoint at this turn end: the run goes on, and its next request starts from the checkpoint.
+	 * The span it keeps was sized when it was written and has grown since, so the long tool results in it that are
+	 * older than the verbatim tail are stubbed in the same commit: the checkpoint breaks the prompt cache here anyway.
+	 */
+	private commit(event: TurnEndEvent, ctx: ExtensionContext, checkpoint: Checkpoint, tokens: number, thresholds: Thresholds, reason: string | undefined): TurnEndEventResult {
+		const projection = ctx.sessionManager.buildSessionProjection();
+		const cut = projection.entries.findIndex((entry) => entry.sourceEntry.id === checkpoint.firstKeptEntryId);
+		const batch = cut < 0 ? { drafts: [], savedTokens: 0 } : pruneBatch(projection, thresholds.tail, cut);
 		this.to({ kind: "growing" });
-		ctx.ui.notify(this.appliedMessage(ctx, checkpoint, tokens, reason), "info");
-		return { entries: [...event.entries, this.compactionDraft(checkpoint)] };
+		const after = tokensAfter(checkpoint, projection, tokens, batch.savedTokens);
+		const chunks = checkpoint.details.chunks.length;
+		ctx.ui.notify(
+			`Checkpoint applied${reason ? ` (${reason})` : ""}: ${formatTokens(tokens)} → ${after === undefined ? "a size not estimated" : `about ${formatTokens(after)}`} tokens, ${chunks} chunk${chunks === 1 ? "" : "s"} indexed, ${batch.drafts.length} kept tool result${batch.drafts.length === 1 ? "" : "s"} stubbed.`,
+			"info",
+		);
+		return { entries: [...event.entries, ...batch.drafts, this.compactionDraft(checkpoint)] };
 	}
 
 	private pruneIfDue(event: TurnEndEvent, ctx: ExtensionContext, tokens: number, thresholds: Thresholds): TurnEndEventResult | undefined {
@@ -526,9 +538,4 @@ export class Machine {
 		};
 	}
 
-	private appliedMessage(ctx: ExtensionContext, checkpoint: Checkpoint, tokens: number, reason: string | undefined): string {
-		const after = tokensAfter(checkpoint, ctx.sessionManager.buildSessionProjection(), tokens);
-		const chunks = checkpoint.details.chunks.length;
-		return `Checkpoint applied${reason ? ` (${reason})` : ""}: ${formatTokens(tokens)} → ${after === undefined ? "a size not estimated" : `about ${formatTokens(after)}`} tokens, ${chunks} chunk${chunks === 1 ? "" : "s"} indexed.`;
-	}
 }
