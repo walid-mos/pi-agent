@@ -33,7 +33,7 @@ export type Call = {
 /** Tools that only look around: drawn dimmed, since what matters is what changes. */
 const QUIET = new Set(["read", "grep", "find", "ls"]);
 /** Pi's tools, which get a line of their own here. Any other tool gets a generic line and keeps its renderer's output. */
-const BUILT_IN = new Set(["read", "grep", "find", "ls", "write", "edit", "bash"]);
+const BUILT_IN = new Set([...QUIET, "write", "edit", "bash"]);
 /** Lines of another tool's collapsed output kept under its line: enough for an answer, not for a dump. */
 const COLLAPSED_FOREIGN_LINES = 3;
 /** Lines of a written file shown when expanded. */
@@ -73,11 +73,17 @@ function formatDuration(ms: number): string {
 	return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`;
 }
 
+/** Pi's diff of an edit call, once it has one. */
+function editDiff(call: Call): string | undefined {
+	const diff = (call.result?.details as { diff?: unknown } | undefined)?.diff;
+	return call.name === "edit" && typeof diff === "string" ? diff : undefined;
+}
+
 /** Lines added and removed by a call, from Pi's diff of an edit or the content of a write. */
 function changes(call: Call): { added: number; removed: number } {
 	if (call.name === "write" && !call.error) return { added: str(call.args.content).split("\n").length, removed: 0 };
-	const diff = (call.result?.details as { diff?: unknown } | undefined)?.diff;
-	if (call.name !== "edit" || typeof diff !== "string") return { added: 0, removed: 0 };
+	const diff = editDiff(call);
+	if (diff === undefined) return { added: 0, removed: 0 };
 	let added = 0;
 	let removed = 0;
 	for (const line of diff.split("\n")) {
@@ -206,10 +212,8 @@ function body(call: Call, theme: Theme, width: number): string[] {
 		if (statusOf(call) === "error") return [theme.fg("error", cause(call))];
 		return builtIn ? [] : outputLines(call, width).slice(0, COLLAPSED_FOREIGN_LINES);
 	}
-	if (call.name === "edit" && !call.error) {
-		const diff = (call.result?.details as { diff?: unknown } | undefined)?.diff;
-		if (typeof diff === "string") return renderDiff(diff).split("\n");
-	}
+	const diff = call.error ? undefined : editDiff(call);
+	if (diff !== undefined) return renderDiff(diff).split("\n");
 	if (call.name === "write" && !call.error) {
 		const content = str(call.args.content).split("\n");
 		const shown = content.slice(0, WRITE_PREVIEW_LINES).map((line) => theme.fg("toolOutput", line));
