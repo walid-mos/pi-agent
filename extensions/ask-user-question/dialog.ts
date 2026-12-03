@@ -1,5 +1,5 @@
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { Editor, Key, matchesKey, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { Editor, Key, matchesKey, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { framed, frameBottom, frameTop, rule } from "../look/style.ts";
 import { type Answer, type AskResult, type Draft, type InitialState, type Question, terminalText } from "./questionnaire.ts";
 
@@ -126,6 +126,25 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 		abort = cancel;
 		signal?.addEventListener("abort", abort, { once: true });
 
+		/**
+		 * The free answer, the option after the last one, typed in place as the archived questionnaire did: its number,
+		 * then what is typed (or a placeholder) on the row itself, without the editor's border.
+		 */
+		const writeRows = (question: Question, width: number): string[] => {
+			const typed = editor.getExpandedText().trim();
+			const tick = question.multiSelect ? (typed ? "[x] " : "[ ] ") : "";
+			const prefix = `${tick}${question.options.length ? `${question.options.length + 1}. ` : ""}`;
+			if (!editing(question)) {
+				const shown = typed ? terminalText(typed).replace(/\s+/g, " ") : theme.fg("muted", "Write your own answer");
+				return [`  ${prefix}${shown}`];
+			}
+			const lead = theme.fg("accent", `› ${prefix}`);
+			const indent = 2 + visibleWidth(prefix);
+			const lines = editor.render(Math.max(MIN_EDITOR_WIDTH, width - indent)).slice(1, -1).map((line) => line.replace(/ +$/, ""));
+			if (!typed) return [`${lead}${lines[0] ?? ""}${theme.fg("dim", "Write your answer…")}`];
+			return lines.map((line, index) => `${index ? " ".repeat(indent) : lead}${line}`);
+		};
+
 		return {
 			get focused() { return focused; },
 			set focused(value: boolean) { focused = value; editor.focused = value && editing(); },
@@ -149,7 +168,6 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 						return [optionLine(theme, cursor === index, `${marker}${index + 1}. ${terminalText(option.label)}${suffix}`),
 							...(option.description ? [theme.fg("muted", `     ${terminalText(option.description)}`)] : [])];
 					}),
-					...(question.options.length ? [optionLine(theme, cursor === question.options.length, theme.fg("muted", "Write your own answer…"))] : []),
 				] : questions.map(({ id, label }) => `${theme.bold(terminalText(label))}  ${terminalText(answers.get(id)?.label ?? "Unanswered")}`);
 				// Discussing is not an answer: it sits below a rule, apart from the choices.
 				const discuss = question ? [rule(theme, inner), optionLine(theme, cursor === discussRow(question),
@@ -161,11 +179,11 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 						: `${question.multiSelect ? "space toggle · enter confirm" : "↑↓ move · enter choose"}${questions.length > 1 ? " · tab next" : ""} · esc cancel`;
 				const title = question ? (questions.length > 1 ? `question ${tab + 1} of ${questions.length}` : "question") : "review";
 				const rows = [...(tabs ? [tabs, ""] : []), ...body].flatMap((line) => line ? wrapTextWithAnsi(line, inner) : [""]);
-				const editorRows = editing() ? [...editor.render(inner)] : [];
+				const typedRows = question ? writeRows(question, inner) : [];
 				const discussRows = discuss.flatMap((line) => wrapTextWithAnsi(line, inner));
 				return [
 					frameTop(theme.fg("accent", title), outer, border),
-					...[...rows, ...editorRows, ...(discussRows.length ? ["", ...discussRows] : [])].map((line) => framed(line, inner, border)),
+					...[...rows, ...typedRows, ...(discussRows.length ? ["", ...discussRows] : [])].map((line) => framed(line, inner, border)),
 					frameBottom("", theme.fg("muted", help), outer, border),
 				].map((line) => ` ${line}`);
 			},
@@ -216,6 +234,9 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 		if (abort) signal?.removeEventListener("abort", abort);
 	});
 }
+
+/** Pi's editor needs room for a wide character and its cursor cell. */
+const MIN_EDITOR_WIDTH = 3;
 
 function optionLine(theme: Theme, active: boolean, text: string): string {
 	return active ? theme.fg("accent", `› ${text}`) : `  ${text}`;
