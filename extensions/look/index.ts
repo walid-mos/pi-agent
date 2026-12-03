@@ -20,13 +20,29 @@ import { type Component, Container } from "@earendil-works/pi-tui";
 import { FrameEditor } from "./editor.ts";
 import { footer } from "./footer.ts";
 import { entryItems, type Item, messageItems, runOf } from "./transcript.ts";
+import { GLYPHS } from "./style.ts";
 import { type Call, drawRun } from "./view.ts";
+
+/**
+ * Puts the answer mark before the agent's words, so they stand apart from the tool frames. Only before a heading or a
+ * paragraph: in front of a list, a table, a quote or code it would change what the markdown means.
+ */
+function markAnswer(markdown: string): string {
+	const lead = /^\s*/.exec(markdown)?.[0] ?? "";
+	const body = markdown.slice(lead.length);
+	if (!body) return markdown;
+	const heading = /^#{1,6}\s+/.exec(body);
+	if (heading) return `${lead}${heading[0]}${GLYPHS.answer} ${body.slice(heading[0].length)}`;
+	if (/^([-*+>|]|\d+[.)]\s|```|~~~)/.test(body)) return markdown;
+	return `${lead}${GLYPHS.answer} ${body}`;
+}
 
 /** The context Pi passes a tool renderer, which Pi's package does not export by name. */
 type ToolRenderContext = Parameters<NonNullable<ToolRenderers["renderCall"]>>[2];
 
 export default function look(pi: ExtensionAPI) {
 	const state = footer(pi);
+	pi.registerMarkdownTransformer(markAnswer, { messageTypes: ["assistant"] });
 	const calls = new Map<string, Call>();
 	/** Items of the session's branch, as last read. */
 	let saved: Item[] = [];
