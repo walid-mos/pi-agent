@@ -12,8 +12,7 @@
  * answered, which Magpie's body leaves at the group's id: a resumed session shows it at once, and Pi's per-model usage
  * counts it under its real name.
  *
- * Colors come from the theme (see render.ts). `/footer` switches between this footer and Pi's own.
- * Tests: `node --test extensions/footer/`.
+ * Colors come from the theme (see footer-render.ts). `/footer` switches between this footer and Pi's own.
  */
 
 import { homedir } from "node:os";
@@ -22,7 +21,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 
 import { readRepo } from "./git.ts";
 import { type Quota, type Route, readQuotas, readRoute } from "./magpie.ts";
-import { cometFrames, type FooterModel, type GitView, renderFooter, type Totals } from "./render.ts";
+import { cometFrames, type FooterModel, type GitView, renderFooter, type Totals } from "./footer-render.ts";
 import { addDelta, finalRate, type Generation, liveRate, startGeneration, timeToFirstToken } from "./throughput.ts";
 
 /** How often the repository is read again while nothing else asks for it (a commit made in another terminal). */
@@ -144,7 +143,7 @@ function routesOnBranch(ctx: ExtensionContext): Map<string, Route> {
 	return routes;
 }
 
-export default function (pi: ExtensionAPI) {
+export function footer(pi: ExtensionAPI): void {
 	let ctx: ExtensionContext | undefined;
 	/** Only the TUI draws a footer and a loader; print and RPC modes get nothing from this extension. */
 	let interactive = false;

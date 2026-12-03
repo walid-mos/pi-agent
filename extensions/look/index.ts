@@ -14,6 +14,7 @@
 import type { ExtensionAPI, ExtensionContext, Theme, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import { type Component, Container } from "@earendil-works/pi-tui";
 
+import { footer } from "./footer.ts";
 import { entryItems, type Item, messageItems, runOf } from "./transcript.ts";
 import { type Call, drawRun } from "./view.ts";
 
@@ -21,6 +22,7 @@ import { type Call, drawRun } from "./view.ts";
 type ToolRenderContext = Parameters<NonNullable<ToolRenderers["renderCall"]>>[2];
 
 export default function look(pi: ExtensionAPI) {
+	footer(pi);
 	const calls = new Map<string, Call>();
 	/** Items of the session's branch, as last read. */
 	let saved: Item[] = [];
