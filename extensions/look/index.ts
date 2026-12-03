@@ -69,12 +69,15 @@ export default function look(pi: ExtensionAPI) {
 		recent = [];
 		readBranch(ctx);
 		if (!ctx.hasUI) return;
-		drawUserMessages(() => ctx.ui.theme);
+		// Pi's live theme, read once: it follows theme changes, while `ctx` goes stale after `/reload` or `/new` and
+		// throws when old messages are drawn again.
+		const live = ctx.ui.theme;
+		drawUserMessages(() => live);
 		ctx.ui.setHiddenThinkingLabel("");
 		const { autocompleteMaxVisible } = pi.getSettings() as { autocompleteMaxVisible?: number };
 		ctx.ui.setEditorComponent(
 			(tui, editorTheme, keybindings) =>
-				new FrameEditor(tui, editorTheme, keybindings, { embedWorkingStatus: true, autocompleteMaxVisible }, () => ctx.ui.theme, state),
+				new FrameEditor(tui, editorTheme, keybindings, { embedWorkingStatus: true, autocompleteMaxVisible }, () => live, state),
 		);
 	});
 	pi.on("session_tree", async (_event, ctx) => {
