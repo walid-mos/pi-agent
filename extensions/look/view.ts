@@ -3,8 +3,7 @@
  * (status mark, tool, target, and at the right what it produced), and under a call its body: the cause of a failure
  * when collapsed, the full output when expanded (`ctrl+o`).
  *
- * Every color is a token of the active theme, so the frame follows the `system` theme between light and dark. Glyphs
- * are grouped in `GLYPHS` to change them in one place.
+ * Glyphs and frame pieces come from `style.ts`.
  */
 
 import { renderDiff, type Theme } from "@earendil-works/pi-coding-agent";
@@ -12,19 +11,7 @@ import { type Component, truncateToWidth, visibleWidth } from "@earendil-works/p
 import { homedir } from "node:os";
 import { relative } from "node:path";
 
-export const GLYPHS = {
-	ok: "✓",
-	error: "✗",
-	running: "◌",
-	separator: "·",
-	topLeft: "╭",
-	topRight: "╮",
-	bottomLeft: "╰",
-	bottomRight: "╯",
-	horizontal: "─",
-	vertical: "│",
-	ellipsis: "…",
-} as const;
+import { frameBottom, frameTop, framed, GLYPHS } from "./style.ts";
 
 /** What a renderer has seen of one call: its arguments, its state, its result and Pi's own drawing of its output. */
 export type Call = {
@@ -118,8 +105,23 @@ function cause(call: Call): string {
 	return kept.at(-1)?.trim() ?? "failed";
 }
 
+/** An MCP tool's name as Pi gives it, `mcp__<server>__<tool>`. */
+const MCP = /^mcp__(.+?)__(.+)$/;
+
+/** The name drawn for a call: Pi's tools by their own name, the questionnaire as `ask`, an MCP tool by its server. */
+function shownName(call: Call): string {
+	if (call.name === "ask_user_question") return "ask";
+	return MCP.exec(call.name)?.[1] ?? call.name;
+}
+
+function firstString(args: Record<string, unknown>): string {
+	return Object.values(args).find((value): value is string => typeof value === "string")?.split("\n")[0] ?? "";
+}
+
 function target(call: Call): string {
 	const { args, cwd } = call;
+	const mcp = MCP.exec(call.name);
+	if (mcp) return [mcp[2], firstString(args)].filter(Boolean).join("  ");
 	switch (call.name) {
 		case "read": {
 			const path = shortPath(str(args.path), cwd);
@@ -138,8 +140,12 @@ function target(call: Call): string {
 		}
 		case "find":
 			return str(args.pattern);
+		case "ask_user_question": {
+			const count = Array.isArray(args.questions) ? args.questions.length : 0;
+			return count === 1 ? "1 question" : `${count} questions`;
+		}
 		default:
-			return Object.values(args).find((value): value is string => typeof value === "string")?.split("\n")[0] ?? "";
+			return firstString(args);
 	}
 }
 
@@ -168,6 +174,11 @@ function meta(call: Call, theme: Theme): string {
 		case "edit": {
 			const { added, removed } = changes(call);
 			return changeText(theme, added, removed);
+		}
+		case "ask_user_question": {
+			const details = call.result?.details as { cancelled?: boolean; chat?: unknown } | undefined;
+			if (details?.cancelled) return theme.fg("warning", "cancelled");
+			return details?.chat ? theme.fg("warning", "paused") : theme.fg("muted", "answered");
 		}
 		default:
 			return theme.fg("muted", time);
@@ -231,16 +242,10 @@ function legend(calls: readonly Call[], theme: Theme): string {
 	return parts.join(sep);
 }
 
-/** One line of the frame: its border, `content` cut or padded to the inner width, its border. */
-function framed(content: string, inner: number, border: (text: string) => string): string {
-	const fitted = truncateToWidth(content, inner, GLYPHS.ellipsis);
-	return `${border(GLYPHS.vertical)} ${fitted}${" ".repeat(Math.max(0, inner - visibleWidth(fitted)))} ${border(GLYPHS.vertical)}`;
-}
-
 /** The line of one call: mark, name and target at the left, what it produced at the right. */
 function callLine(call: Call, theme: Theme, inner: number): string {
 	const quiet = QUIET.has(call.name) && !call.error;
-	const name = call.name.padEnd(NAME_WIDTH);
+	const name = shownName(call).padEnd(NAME_WIDTH);
 	const head = `${mark(statusOf(call), theme)} ${quiet ? theme.fg("muted", name) : theme.fg("toolTitle", theme.bold(name))} `;
 	const right = meta(call, theme);
 	const room = inner - visibleWidth(head) - (right ? visibleWidth(right) + 2 : 0);
@@ -260,14 +265,12 @@ export function drawRun(calls: readonly Call[], theme: Theme, width: number): st
 	if (inner < 10) return calls.map((call) => truncateToWidth(callLine(call, theme, width), width));
 	const margin = " ".repeat(pad);
 	const border = (text: string) => theme.fg("borderMuted", text);
-	const title = ` ${truncateToWidth(legend(calls, theme), outer - 6, GLYPHS.ellipsis)} `;
-	const top = border(GLYPHS.topLeft + GLYPHS.horizontal) + title;
-	const out = [margin + top + border(GLYPHS.horizontal.repeat(Math.max(0, outer - visibleWidth(top) - 1)) + GLYPHS.topRight)];
+	const out = [margin + frameTop(legend(calls, theme), outer, border)];
 	const indent = " ".repeat(BODY_INDENT);
 	for (const call of calls) {
 		out.push(margin + framed(callLine(call, theme, inner), inner, border));
 		for (const line of body(call, theme, inner - BODY_INDENT)) out.push(margin + framed(indent + line, inner, border));
 	}
-	out.push(margin + border(GLYPHS.bottomLeft + GLYPHS.horizontal.repeat(outer - 2) + GLYPHS.bottomRight));
+	out.push(margin + frameBottom("", "", outer, border));
 	return out;
 }
