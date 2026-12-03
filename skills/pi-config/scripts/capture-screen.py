@@ -478,20 +478,24 @@ def key_bytes(name: str) -> str:
 
 
 def parse_step(text: str) -> tuple[str, object]:
-    """One --step, checked before Pi starts: ("input", chars), ("wait", seconds) or ("shot", path)."""
+    """One --step, checked before Pi starts: ("input", chars), ("click", text), ("wait", seconds) or ("shot", path)."""
     kind, _, value = text.partition(":")
     try:
         if kind == "key":
             return "input", key_bytes(value)
         if kind == "text":
             return "input", value
+        if kind == "click":
+            if not value:
+                raise ValueError("click: needs the text to click on")
+            return "click", value
         if kind == "wait":
             return "wait", float(value)
         if kind == "shot":
             return "shot", Path(value).resolve()
     except ValueError as error:
         raise argparse.ArgumentTypeError(str(error)) from error
-    raise argparse.ArgumentTypeError(f"unknown step {text!r}; use key:, text:, wait: or shot:")
+    raise argparse.ArgumentTypeError(f"unknown step {text!r}; use key:, text:, click:, wait: or shot:")
 
 
 def read_some(fd: int) -> bytes | None:
@@ -591,6 +595,16 @@ def capture(argv: list[str], args: argparse.Namespace, palette: dict, appearance
                 shot(value)
             elif kind == "wait":
                 alive = pump(value)
+            elif kind == "click":
+                # A left click, pressed and released, on the first cell of the first screen line holding the text,
+                # in SGR mouse encoding (1-based column;row), which Pi reads in fullscreen mode.
+                hits = [(row, line.find(value)) for row, line in enumerate(screen.display) if value in line]
+                if not hits:
+                    shot(args.out)
+                    fail(f"click: {value!r} is not on the screen; the screen is in {args.out.with_suffix('.txt')}")
+                row, col = hits[0]
+                os.write(fd, f"\x1b[<0;{col + 1};{row + 1}M\x1b[<0;{col + 1};{row + 1}m".encode())
+                alive = pump(args.timeout)
             else:
                 os.write(fd, value.encode())
                 alive = pump(args.timeout)
@@ -627,7 +641,7 @@ def main() -> None:
     ap.add_argument("--settle", type=float, default=1.0, help="seconds without output that count as settled")
     ap.add_argument("--timeout", type=float, default=25.0, help="max seconds to wait for each settle")
     ap.add_argument("--step", action="append", default=[], type=parse_step,
-                    help="key:<name> | text:<chars> | wait:<seconds> | shot:<png>, run in order")
+                    help="key:<name> | text:<chars> | click:<text on screen> | wait:<seconds> | shot:<png>, run in order")
     ap.add_argument("--debug", action="store_true", help="also write the raw output (.ansi) and the queries (.log)")
     ap.add_argument("pi_args", nargs="*", help="arguments for pi, after --")
     args = ap.parse_args()

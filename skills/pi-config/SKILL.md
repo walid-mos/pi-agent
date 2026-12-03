@@ -45,7 +45,9 @@ scripts/capture-screen.sh --out <scratch>/end.png --step key:ctrl+o --step shot:
 - Arguments after `--` go to `pi`: `-e <file>` adds an extension that is not in place yet, `-ne -e <file>` loads only
   that one, `--theme <file> --use-theme <name>` a theme.
 - Steps run in order: `key:<name>` (`ctrl+o` expands tool output, `pageup` scrolls up), `text:<chars>`,
-  `wait:<seconds>`, `shot:<png>`. The last screen goes to `--out`. `scripts/capture-screen.sh --help` lists every option.
+  `click:<text>` (a left click on that text, where it first appears on the screen; it fails when the text is off
+  screen, so raise `--rows`), `wait:<seconds>`, `shot:<png>`. The last screen goes to `--out`.
+  `scripts/capture-screen.sh --help` lists every option.
 - `--blank` starts without a session: the startup screen, which lists the loaded context, skills and extensions and
   reports theme errors under `[Theme conflicts]` (raise `--rows` when the list is cut).
 - Each PNG has a `.txt` twin with the screen text: search it rather than reading the image for text.
