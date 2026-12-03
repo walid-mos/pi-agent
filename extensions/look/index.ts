@@ -59,7 +59,8 @@ export default function look(pi: ExtensionAPI) {
 		items = [...saved, ...recent.flat().filter((item) => item.kind === "break" || !known.has(item.id))];
 	};
 	const readBranch = (ctx: ExtensionContext) => {
-		saved = ctx.sessionManager.getBranch().flatMap((entry) => entryItems(entry, thinkingShown()));
+		const shown = thinkingShown();
+		saved = ctx.sessionManager.getBranch().flatMap((entry) => entryItems(entry, shown));
 		join();
 	};
 
@@ -121,22 +122,8 @@ export default function look(pi: ExtensionAPI) {
 		Object.assign(Object.create(context) as T, { lastComponent });
 
 	const record = (name: string, context: ToolRenderContext): Call => {
-		const call = calls.get(context.toolCallId) ?? {
-			id: context.toolCallId,
-			name,
-			args: {},
-			cwd: context.cwd,
-			outputPad: context.outputPad,
-			executionStarted: false,
-			partial: false,
-			error: false,
-			expanded: false,
-			durationMs: undefined,
-			result: undefined,
-			output: undefined,
-		};
-		calls.set(call.id, call);
-		Object.assign(call, {
+		const seen = calls.get(context.toolCallId) ?? { id: context.toolCallId, name, partial: false, result: undefined, output: undefined };
+		const call: Call = Object.assign(seen, {
 			args: (context.args ?? {}) as Record<string, unknown>,
 			cwd: context.cwd,
 			outputPad: context.outputPad,
@@ -145,6 +132,7 @@ export default function look(pi: ExtensionAPI) {
 			expanded: context.expanded,
 			durationMs: context.durationMs,
 		});
+		calls.set(call.id, call);
 		return call;
 	};
 
