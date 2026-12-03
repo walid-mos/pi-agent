@@ -5,7 +5,8 @@
  * a checkpoint is written in the background on the unchanged conversation, so its request reuses the prompt cache,
  * and committed at the first turn end after it is written, without stopping the run; with no turn end to come, it is
  * applied after an idle period past the cache lifetime or a model change. A commit at a turn end also stubs the long
- * tool results it keeps that are older than the verbatim tail. The ceiling is where the session waits for
+ * tool results it keeps that are older than the verbatim tail, and unloads the tools tool_search loaded that the kept
+ * context no longer calls. The ceiling is where the session waits for
  * one. None is written while it would free less than a pruning step, and a held one is written again when what came
  * after it would leave the context past the summary threshold. A checkpoint is the frozen chunk index, the ledger copied by code from the
  * original entries, and the model's state note; history_read and history_search read the originals back.

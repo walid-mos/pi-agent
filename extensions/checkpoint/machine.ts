@@ -21,6 +21,7 @@ import type {
 	SessionBeforeCompactResult,
 	SessionBoundaryDraft,
 	SessionEntry,
+	SessionProjection,
 	TurnEndEvent,
 	TurnEndEventResult,
 } from "@earendil-works/pi-coding-agent";
@@ -231,14 +232,34 @@ export class Machine {
 		const projection = ctx.sessionManager.buildSessionProjection();
 		const cut = projection.entries.findIndex((entry) => entry.sourceEntry.id === checkpoint.firstKeptEntryId);
 		const batch = cut < 0 ? { drafts: [], savedTokens: 0 } : pruneBatch(projection, thresholds.tail, cut);
+		const unloaded = cut < 0 ? [] : this.unloadUnusedTools(projection, cut);
 		this.to({ kind: "growing" });
 		const after = tokensAfter(checkpoint, projection, tokens, batch.savedTokens);
 		const chunks = checkpoint.details.chunks.length;
 		ctx.ui.notify(
-			`Checkpoint applied${reason ? ` (${reason})` : ""}: ${formatTokens(tokens)} → ${after === undefined ? "a size not estimated" : `about ${formatTokens(after)}`} tokens, ${chunks} chunk${chunks === 1 ? "" : "s"} indexed, ${batch.drafts.length} kept tool result${batch.drafts.length === 1 ? "" : "s"} stubbed.`,
+			`Checkpoint applied${reason ? ` (${reason})` : ""}: ${formatTokens(tokens)} → ${after === undefined ? "a size not estimated" : `about ${formatTokens(after)}`} tokens, ${chunks} chunk${chunks === 1 ? "" : "s"} indexed, ${batch.drafts.length} kept tool result${batch.drafts.length === 1 ? "" : "s"} stubbed${unloaded.length > 0 ? `, ${unloaded.length} unused tool${unloaded.length === 1 ? "" : "s"} unloaded (tool_search loads them back)` : ""}.`,
 			"info",
 		);
 		return { entries: [...event.entries, ...batch.drafts, this.compactionDraft(checkpoint)] };
+	}
+
+	/**
+	 * Unloads the tools tool_search loaded that no call in the kept context uses: a loaded tool is declared on every
+	 * request until the session ends, and tool_search loads it back when it is needed again.
+	 */
+	private unloadUnusedTools(projection: SessionProjection, cut: number): string[] {
+		const used = new Set<string>();
+		for (const entry of projection.entries.slice(cut)) {
+			for (const message of entry.messages) {
+				if (message.role !== "assistant") continue;
+				for (const block of message.content) if (block.type === "toolCall") used.add(block.name);
+			}
+		}
+		const deferred = new Set(this.pi.getAllTools().filter((tool) => tool.exposure === "deferred").map((tool) => tool.name));
+		const active = this.pi.getActiveTools();
+		const unused = active.filter((name) => deferred.has(name) && !used.has(name));
+		if (unused.length > 0) this.pi.setActiveTools(active.filter((name) => !unused.includes(name)));
+		return unused;
 	}
 
 	private pruneIfDue(event: TurnEndEvent, ctx: ExtensionContext, tokens: number, thresholds: Thresholds): TurnEndEventResult | undefined {
