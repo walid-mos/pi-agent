@@ -20,7 +20,7 @@ import { type Component, Container } from "@earendil-works/pi-tui";
 import { FrameEditor } from "./editor.ts";
 import { footer } from "./footer.ts";
 import { mcpRenderers } from "./mcp.ts";
-import { markPrompt, trimUserMessages } from "./user-message.ts";
+import { drawUserMessages } from "./user-message.ts";
 import { entryItems, type Item, messageItems, runOf } from "./transcript.ts";
 import { GLYPHS } from "./style.ts";
 import { type Call, drawRun } from "./view.ts";
@@ -44,11 +44,7 @@ type ToolRenderContext = Parameters<NonNullable<ToolRenderers["renderCall"]>>[2]
 
 export default function look(pi: ExtensionAPI) {
 	const state = footer(pi);
-	// Pi keeps one markdown transformer per extension: it marks both your messages and the agent's.
-	pi.registerMarkdownTransformer((markdown, { messageType }) => (messageType === "user" ? markPrompt(markdown) : markAnswer(markdown)), {
-		messageTypes: ["assistant", "user"],
-	});
-	trimUserMessages();
+	pi.registerMarkdownTransformer(markAnswer, { messageTypes: ["assistant"] });
 	const calls = new Map<string, Call>();
 	/** Items of the session's branch, as last read. */
 	let saved: Item[] = [];
@@ -72,6 +68,7 @@ export default function look(pi: ExtensionAPI) {
 		recent = [];
 		readBranch(ctx);
 		if (!ctx.hasUI) return;
+		drawUserMessages(() => ctx.ui.theme);
 		ctx.ui.setHiddenThinkingLabel("");
 		const { autocompleteMaxVisible } = pi.getSettings() as { autocompleteMaxVisible?: number };
 		ctx.ui.setEditorComponent(

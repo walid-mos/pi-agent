@@ -6,7 +6,7 @@
  * and dark. Icons are Nerd Font ones, one cell wide.
  */
 
-import type { Theme } from "@earendil-works/pi-coding-agent";
+import { Theme } from "@earendil-works/pi-coding-agent";
 import { type Color, mixColors, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 export const GLYPHS = {
@@ -91,6 +91,33 @@ export function paletteOf(theme: Theme): Palette {
 	};
 	palettes.set(colors, palette);
 	return palette;
+}
+
+/**
+ * A theme whose two tokens are the terminal's own default colors ("" in a theme), which Pi resolves to the colors the
+ * terminal reports. The `system` theme has no token for them, and the mockup's panels are a shade of the background.
+ * The other tokens are the ones Pi's fallbacks need to build a theme.
+ */
+let defaults: Theme | undefined;
+
+/** The terminal's background and text colors, as the terminal reports them (Pi guesses them when it does not). */
+export function terminalColors(theme: Theme): { background: Color; foreground: Color } {
+	defaults ??= new Theme(
+		{ text: "", muted: "", thinkingXhigh: "" } as ConstructorParameters<typeof Theme>[0],
+		{ userMessageBg: "", selectedBg: "" } as ConstructorParameters<typeof Theme>[1],
+		theme.getColorMode(),
+	);
+	const { userMessageBg, text } = defaults.colors;
+	return { background: userMessageBg, foreground: text };
+}
+
+/** How far a panel moves from the background toward the text: a shade, not a block. */
+const PANEL_SHADE = 0.06;
+
+/** The color of a quiet panel: the background, a shade toward the text. */
+export function panelColor(theme: Theme): Color {
+	const { background, foreground } = terminalColors(theme);
+	return mixColors(background, foreground, PANEL_SHADE);
 }
 
 export type Paint = (text: string, fg: Color, bold?: boolean) => string;
