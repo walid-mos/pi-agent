@@ -99,8 +99,10 @@ type GitRead = "idle" | "reading" | "reading-then-again";
 
 type SessionStats = { totals: Totals; cacheHit: number | undefined; context: FooterModel["context"] };
 
+const noTotals = (): Totals => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 });
+
 function readSessionStats(ctx: ExtensionContext): SessionStats {
-	const totals: Totals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
+	const totals = noTotals();
 	let cacheHit: number | undefined;
 	const add = (usage: AssistantMessage["usage"]) => {
 		totals.input += usage.input;
@@ -170,7 +172,7 @@ export function footer(pi: ExtensionAPI): FooterState {
 
 	const history: number[] = [];
 	let ttft: number | undefined;
-	let stats: SessionStats = { totals: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 }, cacheHit: undefined, context: undefined };
+	let stats: SessionStats = { totals: noTotals(), cacheHit: undefined, context: undefined };
 
 	const render = () => requestRender?.();
 
@@ -389,5 +391,5 @@ export function footer(pi: ExtensionAPI): FooterState {
 		},
 	});
 
-	return { snapshot: () => snapshot() };
+	return { snapshot };
 }

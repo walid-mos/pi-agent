@@ -87,7 +87,7 @@ function formatSeconds(ms: number): string {
 }
 
 function shorten(text: string, max: number): string {
-	return visibleWidth(text) <= max ? text : `${truncateToWidth(text, Math.max(1, max - 1), "")}…`;
+	return visibleWidth(text) <= max ? text : `${truncateToWidth(text, Math.max(1, max - 1), "")}${GLYPHS.ellipsis}`;
 }
 
 /** Text with a band of light sweeping across it, one cell at a time, while Pi works. */
@@ -175,7 +175,7 @@ function leftTop(model: FooterModel, theme: Theme, palette: Palette, level: TopL
 	}
 	const folder = model.cwd.split("/").filter(Boolean).at(-1) ?? "/";
 	const state =
-		git.kind === "loading" ? paint("…", palette.dim) : git.kind === "failed" ? paint(`${GLYPHS.warning} ${git.message}`, palette.error) : "";
+		git.kind === "loading" ? paint(GLYPHS.ellipsis, palette.dim) : git.kind === "failed" ? paint(`${GLYPHS.warning} ${git.message}`, palette.error) : "";
 	return groups(theme, [`${logo} ${paint(`${GLYPHS.folder} ${folder}`, palette.text, true)}`, state]);
 }
 
@@ -212,18 +212,18 @@ function modelName(model: FooterModel, theme: Theme, palette: Palette, level: To
 	return lead + group + (model.busy ? glinting(theme, palette, name, model.frame) : paint(name, palette.text, true));
 }
 
-function thinking(model: FooterModel, theme: Theme, level: TopLevel): string {
+function thinking(model: FooterModel, theme: Theme, palette: Palette, level: TopLevel): string {
 	if (!model.thinking || atLeast(level, "no-thinking")) return "";
 	const color = theme.colors[THINKING_TOKENS[model.thinking]];
 	const icon = theme.style(GLYPHS.thinking, { fg: color });
-	return atLeast(level, "no-thinking-label") ? icon : `${icon} ${theme.style(model.thinking, { fg: paletteOf(theme).muted })}`;
+	return atLeast(level, "no-thinking-label") ? icon : `${icon} ${theme.style(model.thinking, { fg: palette.muted })}`;
 }
 
 function rightTop(model: FooterModel, theme: Theme, palette: Palette, level: TopLevel): string {
 	return groups(theme, [
 		atLeast(level, "no-speed") ? "" : speed(model, theme, palette, level),
 		modelName(model, theme, palette, level),
-		thinking(model, theme, level),
+		thinking(model, theme, palette, level),
 	]);
 }
 
@@ -237,7 +237,7 @@ function topLine(model: FooterModel, theme: Theme, palette: Palette, width: numb
 		if (line) return line;
 	}
 	// Narrower than every level: the model stays whole, the project side is cut.
-	return truncateToWidth(left, Math.max(0, width - visibleWidth(right) - 1), "…") + " " + right;
+	return truncateToWidth(left, Math.max(0, width - visibleWidth(right) - 1), GLYPHS.ellipsis) + " " + right;
 }
 
 // ── line 2: session, last commit | tokens, cost, cache, quotas ─────────────────────────────────────────────────
@@ -295,18 +295,19 @@ function rightBottom(model: FooterModel, theme: Theme, palette: Palette, level: 
 
 function bottomLine(model: FooterModel, theme: Theme, palette: Palette, width: number): string {
 	const paint = painter(theme);
+	let fixed = "";
+	let right = "";
 	for (const level of BOTTOM_LEVELS) {
-		const { fixed, subject } = leftBottom(model, theme, palette, level);
-		const right = rightBottom(model, theme, palette, level);
+		const left = leftBottom(model, theme, palette, level);
+		fixed = left.fixed;
+		right = rightBottom(model, theme, palette, level);
 		const room = width - visibleWidth(fixed) - visibleWidth(right) - 2;
 		if (room < 0) continue;
-		const shown = subject && room >= 10 ? `${fixed ? " " : ""}${paint(truncateToWidth(subject, room - 1, "…"), palette.muted)}` : "";
+		const shown = left.subject && room >= 10 ? `${fixed ? " " : ""}${paint(truncateToWidth(left.subject, room - 1, GLYPHS.ellipsis), palette.muted)}` : "";
 		return fixed + shown + " ".repeat(Math.max(1, width - visibleWidth(fixed) - visibleWidth(shown) - visibleWidth(right))) + right;
 	}
 	// Narrower than every level: the costs stay whole, the commit side is cut.
-	const { fixed } = leftBottom(model, theme, palette, "no-quota");
-	const right = rightBottom(model, theme, palette, "no-quota");
-	return truncateToWidth(fixed, Math.max(0, width - visibleWidth(right) - 1), "…") + " " + right;
+	return truncateToWidth(fixed, Math.max(0, width - visibleWidth(right) - 1), GLYPHS.ellipsis) + " " + right;
 }
 
 // ── footer, loader and context gauge ───────────────────────────────────────────────────────────────────────────
@@ -321,7 +322,7 @@ export function renderFooter(model: FooterModel, theme: Theme, width: number): s
 	// One column of margin on each side, as the frames above have.
 	const inner = Math.max(1, width - 2);
 	const lines = [topLine(model, theme, palette, inner), bottomLine(model, theme, palette, inner)];
-	if (model.statuses.length > 0) lines.push(truncateToWidth(model.statuses.map(sanitize).join(divider(theme)), inner, "…"));
+	if (model.statuses.length > 0) lines.push(truncateToWidth(model.statuses.map(sanitize).join(divider(theme)), inner, GLYPHS.ellipsis));
 	return lines.map((line) => ` ${truncateToWidth(line, inner, "")}`);
 }
 
