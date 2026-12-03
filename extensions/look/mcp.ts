@@ -1,5 +1,5 @@
 /**
- * Draws the calls and results of the e2e and chrome MCP servers with the functions of `format.ts`, wrapped in Pi's
+ * Draws the calls and results of the e2e and chrome MCP servers with the functions of `mcp-format.ts`, wrapped in Pi's
  * Text. A collapsed result is one line, so it keeps only its first wrapped line, as Pi cuts its own collapsed output:
  * pi-tui's ellipsis follows a full reset, which would clear the tool box's background behind it. Every other tool
  * keeps what the other resolvers give it.
@@ -8,7 +8,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 
-import { formatCall, formatResult, type Result, type Theme } from "./format.ts";
+import { formatCall, formatResult, type Result, type Theme } from "./mcp-format.ts";
 
 /** The name Pi gives a tool of the servers drawn here: the server, then the tool. */
 const DRAWN = /^mcp__(e2e|chrome)__(.+)$/;
@@ -30,7 +30,8 @@ function lines(content: string, maxLines: number, context: { lastComponent?: unk
 	return component;
 }
 
-export default function (pi: ExtensionAPI) {
+/** Registered after look's frame, so the frame shows this output under the call. */
+export function mcpRenderers(pi: ExtensionAPI): void {
 	pi.registerToolRenderer((toolName, next) => {
 		const drawn = DRAWN.exec(toolName);
 		if (!drawn) return next();

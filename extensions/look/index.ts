@@ -19,6 +19,7 @@ import { type Component, Container } from "@earendil-works/pi-tui";
 
 import { FrameEditor } from "./editor.ts";
 import { footer } from "./footer.ts";
+import { mcpRenderers } from "./mcp.ts";
 import { entryItems, type Item, messageItems, runOf } from "./transcript.ts";
 import { GLYPHS } from "./style.ts";
 import { type Call, drawRun } from "./view.ts";
@@ -171,4 +172,6 @@ export default function look(pi: ExtensionAPI) {
 			},
 		};
 	});
+	// A resolver registered later is what `next()` returns to the frame's: the frame draws its output.
+	mcpRenderers(pi);
 }

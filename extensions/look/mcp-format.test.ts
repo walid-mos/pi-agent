@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { formatCall, formatResult, type Theme } from "./format.ts";
+import { formatCall, formatResult, type Theme } from "./mcp-format.ts";
 
 /** Tags text with its role; a role outside the visual grammar fails the test, not Pi at run time. */
 const theme: Theme = {
