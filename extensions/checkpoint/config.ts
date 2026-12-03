@@ -107,6 +107,8 @@ export type Thresholds = {
 	summary: number;
 	/** Recent context kept verbatim after a checkpoint. */
 	tail: number;
+	/** Recent context whose tool results pruning leaves whole: a stub has no state note to stand for what it hides. */
+	unpruned: number;
 	/** Once the chunk index is larger than this, the next pass merges its oldest chunks again from the originals. */
 	rollup: number;
 	/** Output budget of the state note. */
@@ -125,7 +127,8 @@ export function thresholdsFor(requested: number, contextWindow: number, piReserv
 		prune: Math.round(budget * 0.6),
 		pruneStep: Math.round(budget * 0.15),
 		summary: Math.round(budget * 0.7),
-		tail: Math.min(30_000, Math.round(budget * 0.12)),
+		tail: Math.min(15_000, Math.round(budget * 0.12)),
+		unpruned: Math.min(30_000, Math.round(budget * 0.12)),
 		rollup: Math.round(budget * 0.15),
 		noteTokens: Math.min(12_000, Math.max(2_000, Math.round(budget * 0.05))),
 		ledgerTokens: Math.min(12_000, Math.max(2_000, Math.round(budget * 0.05))),

@@ -174,7 +174,7 @@ export class Machine {
 		if (thresholds) {
 			lines.push(
 				`Ceiling: ${formatTokens(thresholds.ceiling)}${persisted.sessionCeiling !== undefined ? " (this session's own)" : " (default)"}${thresholds.clamped ? `, lowered from ${formatTokens(thresholds.requested)} for this model` : ""}`,
-				`Pruning from ${formatTokens(thresholds.prune)} (last batch left ${persisted.tokensAfterPrune === undefined ? "none yet" : formatTokens(persisted.tokensAfterPrune)}); background checkpoint from ${formatTokens(thresholds.summary)}; verbatim tail ${formatTokens(thresholds.tail)}`,
+				`Pruning from ${formatTokens(thresholds.prune)} (last batch left ${persisted.tokensAfterPrune === undefined ? "none yet" : formatTokens(persisted.tokensAfterPrune)}); background checkpoint from ${formatTokens(thresholds.summary)}; verbatim tail ${formatTokens(thresholds.tail)}, unpruned ${formatTokens(thresholds.unpruned)}`,
 			);
 		}
 		lines.push(
@@ -236,7 +236,7 @@ export class Machine {
 			tokens >= thresholds.prune &&
 			(persisted.tokensAfterPrune === undefined || tokens - persisted.tokensAfterPrune >= thresholds.pruneStep);
 		if (!due) return undefined;
-		const batch = pruneBatch(ctx.sessionManager.buildSessionProjection(), thresholds.tail);
+		const batch = pruneBatch(ctx.sessionManager.buildSessionProjection(), thresholds.unpruned);
 		if (batch.drafts.length === 0) return undefined;
 		const record: MachineRecord = { kind: "prune", tokensAfter: tokens - batch.savedTokens };
 		// The checkpoint, if due, starts at the next turn end: its request then reuses the pruned prefix that the next

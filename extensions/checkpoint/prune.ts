@@ -21,7 +21,7 @@ const PRUNE_MIN_ERROR_CHARS = 4_000;
 
 export type PruneBatch = { drafts: ContextEditEntryDraft[]; savedTokens: number };
 
-/** Index of the first projected entry inside the verbatim tail, which pruning never touches. */
+/** Index of the first projected entry inside the recent context that pruning never touches. */
 function tailIndex(projection: SessionProjection, tailTokens: number): number {
 	let tokens = 0;
 	let index = projection.entries.length;
