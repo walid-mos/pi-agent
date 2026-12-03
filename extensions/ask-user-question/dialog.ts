@@ -41,7 +41,12 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 		});
 		const enterTab = (next: number) => {
 			const previous = questions[tab];
-			if (previous) saveDraft(previous);
+			if (previous) {
+				saveDraft(previous);
+				// Leaving a question keeps what was typed or ticked on it as its answer, not only as a draft.
+				const answer = answerOf(previous);
+				if (answer) answers.set(answer.id, answer);
+			}
 			tab = next;
 			const question = questions[tab];
 			const draft = question && drafts.get(question.id);
@@ -87,24 +92,27 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 			editor.setText("");
 			save({ kind: "single", id: question.id, value: option.value, label: option.label, wasCustom: false, index: index + 1 });
 		};
-		const commit = (question: Question, input = editor.getExpandedText()) => {
+		/** The answer typed or ticked on a question, if any: `submitted` also answers an empty open question. */
+		function answerOf(question: Question, input = editor.getExpandedText(), submitted = false): Answer | undefined {
 			const text = terminalText(input).trim();
 			if (!question.multiSelect) {
-				if (text || !question.options.length) {
-					const value = text || "(no response)";
-					save({ kind: "single", id: question.id, label: value, value, wasCustom: true });
-				}
-				return;
+				if (!text && !(submitted && !question.options.length)) return undefined;
+				const value = text || "(no response)";
+				return { kind: "single", id: question.id, label: value, value, wasCustom: true };
 			}
 			const picked = question.options.filter((option) => selected.has(option.value));
-			if (picked.length === 0 && !text) return;
+			if (picked.length === 0 && !text) return undefined;
 			const labels = [...picked.map((option) => option.label), ...(text ? [text] : [])];
 			const optionValues = picked.map((option) => option.value);
-			save({
+			return {
 				kind: "multi", id: question.id, labels, optionValues, label: labels.join(", "),
 				value: [...optionValues, ...(text ? [text] : [])].join(","), wasCustom: picked.length === 0,
 				...(text ? { customText: text } : {}),
-			});
+			};
+		}
+		const commit = (question: Question, input?: string) => {
+			const answer = answerOf(question, input, true);
+			if (answer) save(answer);
 		};
 		// The initial tab has no editor contents to save.
 		const initialTab = tab;
@@ -147,7 +155,7 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 				const discuss = question ? [rule(theme, inner), optionLine(theme, cursor === discussRow(question),
 					`${theme.fg("mdHeading", "↗")} Not sure yet? Discuss it in chat first${theme.fg("dim", "  · pauses the questionnaire, keeps your answers")}`)] : [];
 				const help = !question
-					? answers.size === questions.length ? "enter submit · esc cancel" : "answer every question first · esc cancel"
+					? answers.size === questions.length ? "enter submit · esc cancel" : "enter go to unanswered · esc cancel"
 					: editing()
 						? `enter confirm · esc ${question.options.length ? "back" : "cancel"}`
 						: `${question.multiSelect ? "space toggle · enter confirm" : "↑↓ move · enter choose"}${questions.length > 1 ? " · tab next" : ""} · esc cancel`;
@@ -175,7 +183,9 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 					const count = questions.length + 1;
 					enterTab((tab + count + (matchesKey(data, Key.tab) ? 1 : -1)) % count);
 				} else if (!question) {
-					if (confirm && answers.size === questions.length) done({ questions, answers: collected(), cancelled: false });
+					const unanswered = questions.findIndex(({ id }) => !answers.has(id));
+					if (confirm && unanswered === -1) done({ questions, answers: collected(), cancelled: false });
+					else if (confirm) enterTab(unanswered);
 				} else if (editing(question)) {
 					// Leave the editor from its first or last row, as the archived input controller did.
 					const at = editor.getCursor();
