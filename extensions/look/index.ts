@@ -9,11 +9,15 @@
  * output under the call when it is expanded (`ctrl+o`).
  *
  * The hidden-thinking label is emptied, since a label between two calls would split their run.
+ *
+ * The footer (`footer.ts`) and the input box (`editor.ts`) are drawn here too, with the same glyphs and frame pieces
+ * (`style.ts`), so one place decides how Pi looks.
  */
 
 import type { ExtensionAPI, ExtensionContext, Theme, ToolRenderers } from "@earendil-works/pi-coding-agent";
 import { type Component, Container } from "@earendil-works/pi-tui";
 
+import { FrameEditor } from "./editor.ts";
 import { footer } from "./footer.ts";
 import { entryItems, type Item, messageItems, runOf } from "./transcript.ts";
 import { type Call, drawRun } from "./view.ts";
@@ -22,7 +26,7 @@ import { type Call, drawRun } from "./view.ts";
 type ToolRenderContext = Parameters<NonNullable<ToolRenderers["renderCall"]>>[2];
 
 export default function look(pi: ExtensionAPI) {
-	footer(pi);
+	const state = footer(pi);
 	const calls = new Map<string, Call>();
 	/** Items of the session's branch, as last read. */
 	let saved: Item[] = [];
@@ -45,7 +49,13 @@ export default function look(pi: ExtensionAPI) {
 		calls.clear();
 		recent = [];
 		readBranch(ctx);
-		if (ctx.hasUI) ctx.ui.setHiddenThinkingLabel("");
+		if (!ctx.hasUI) return;
+		ctx.ui.setHiddenThinkingLabel("");
+		const { autocompleteMaxVisible } = pi.getSettings() as { autocompleteMaxVisible?: number };
+		ctx.ui.setEditorComponent(
+			(tui, editorTheme, keybindings) =>
+				new FrameEditor(tui, editorTheme, keybindings, { embedWorkingStatus: true, autocompleteMaxVisible }, () => ctx.ui.theme, state),
+		);
 	});
 	pi.on("session_tree", async (_event, ctx) => {
 		recent = [];
