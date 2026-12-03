@@ -1,5 +1,6 @@
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { Editor, Key, matchesKey, Text } from "@earendil-works/pi-tui";
+import { Editor, Key, matchesKey, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { framed, frameBottom, frameTop, rule } from "../look/style.ts";
 import { type Answer, type AskResult, type Draft, type InitialState, type Question, terminalText } from "./questionnaire.ts";
 
 export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], initial: InitialState | undefined, signal: AbortSignal | undefined) {
@@ -123,29 +124,42 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 			invalidate() { editor.invalidate(); },
 			render(width: number) {
 				const question = questions[tab];
-				const tabs = questions.length > 1 ? questions.map(({ id, label }, index) => {
-					const text = ` ${answers.has(id) ? "✓ " : ""}${terminalText(label)} `;
-					return index === tab ? theme.bg("selectedBg", text) : theme.fg("muted", text);
-				}).concat(tab === questions.length ? theme.bg("selectedBg", " Review ") : theme.fg("muted", " Review ")) : [];
+				// One column of margin on each side, as look's other frames keep.
+				const outer = Math.max(5, width - 2);
+				const inner = outer - 4;
+				const border = (text: string) => theme.fg("borderAccent", text);
+				const tabs = questions.length > 1 ? [...questions.map(({ id, label }, index) => {
+					const name = terminalText(label);
+					if (index === tab) return theme.fg("accent", theme.bold(`● ${name}`));
+					return answers.has(id) ? theme.fg("success", `✓ ${name}`) : theme.fg("muted", `○ ${name}`);
+				}), tab === questions.length ? theme.fg("accent", theme.bold("● Review")) : theme.fg("muted", "○ Review")].join("   ") : undefined;
 				const body = question ? [
 					theme.bold(terminalText(question.prompt)), "",
 					...question.options.flatMap((option, index) => {
 						const marker = question.multiSelect ? (selected.has(option.value) ? "[x] " : "[ ] ") : "";
-						const suffix = option.recommended ? theme.fg("success", "  Recommended") : "";
+						const suffix = option.recommended ? theme.fg("success", "  recommended") : "";
 						return [optionLine(theme, cursor === index, `${marker}${index + 1}. ${terminalText(option.label)}${suffix}`),
-							...(option.description ? [theme.fg("muted", `    ${terminalText(option.description)}`)] : [])];
+							...(option.description ? [theme.fg("muted", `     ${terminalText(option.description)}`)] : [])];
 					}),
-					...(question.options.length ? [optionLine(theme, cursor === question.options.length, "Write your own answer")] : []),
-					[optionLine(theme, cursor === discussRow(question), `Discuss before answering${theme.fg("dim", "  ·  enter or ctrl+g")}`)],
+					...(question.options.length ? [optionLine(theme, cursor === question.options.length, theme.fg("muted", "Write your own answer…"))] : []),
 				] : questions.map(({ id, label }) => `${theme.bold(terminalText(label))}  ${terminalText(answers.get(id)?.label ?? "Unanswered")}`);
+				// Discussing is not an answer: it sits below a rule, apart from the choices.
+				const discuss = question ? [rule(theme, inner), optionLine(theme, cursor === discussRow(question),
+					`${theme.fg("mdHeading", "↗")} Not sure yet? Discuss it in chat first${theme.fg("dim", "  · pauses the questionnaire, keeps your answers")}`)] : [];
 				const help = !question
-					? answers.size === questions.length ? "Enter submit · Esc cancel" : "Answer every question before submitting · Esc cancel"
+					? answers.size === questions.length ? "enter submit · esc cancel" : "answer every question first · esc cancel"
 					: editing()
-						? `Enter confirm · Esc ${question.options.length ? "back" : "cancel"}`
-						: `${question.multiSelect ? "Space toggle · Enter confirm" : "↑↓ move · Enter select"} · Esc cancel · Ctrl+G discuss`;
-				const header = new Text([theme.fg("accent", theme.bold("Ask User Question")), ...(tabs.length ? [tabs.join(" "), ""] : []), ...body].join("\n"), 0, 0).render(width);
-				const footer = new Text(theme.fg("dim", `${questions.length > 1 ? "Tab/Shift+Tab navigate · " : ""}${help}`), 0, 0).render(width);
-				return [...header, ...(editing() ? editor.render(width) : []), "", ...footer];
+						? `enter confirm · esc ${question.options.length ? "back" : "cancel"}`
+						: `${question.multiSelect ? "space toggle · enter confirm" : "↑↓ move · enter choose"}${questions.length > 1 ? " · tab next" : ""} · esc cancel`;
+				const title = question ? (questions.length > 1 ? `question ${tab + 1} of ${questions.length}` : "question") : "review";
+				const rows = [...(tabs ? [tabs, ""] : []), ...body].flatMap((line) => line ? wrapTextWithAnsi(line, inner) : [""]);
+				const editorRows = editing() ? [...editor.render(inner)] : [];
+				const discussRows = discuss.flatMap((line) => wrapTextWithAnsi(line, inner));
+				return [
+					frameTop(theme.fg("accent", title), outer, border),
+					...[...rows, ...editorRows, ...(discussRows.length ? ["", ...discussRows] : [])].map((line) => framed(line, inner, border)),
+					frameBottom("", theme.fg("muted", help), outer, border),
+				].map((line) => ` ${line}`);
 			},
 			handleInput(data: string) {
 				const question = questions[tab];

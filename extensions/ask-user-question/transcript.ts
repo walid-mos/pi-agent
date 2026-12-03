@@ -23,10 +23,12 @@ export const renderQuestionnaire: Pick<ToolDefinition<typeof AskParams, AskResul
 			const prompts = expanded ? questions.map(({ prompt }) => terminalText(prompt)) : [];
 			return new Text([theme.fg("warning", status), ...prompts].join("\n"), 0, 0);
 		}
+		// Labels in one column, answers in the next, the way look's tool frames show them.
+		const labelWidth = Math.max(0, ...questions.map((question) => terminalText(question.label).length));
 		const lines = questions.flatMap((question) => {
 			const answer = details.answers.find(({ id }) => id === question.id);
 			if (!answer) return [];
-			const summary = `${theme.fg("success", "✓")} ${theme.bold(terminalText(question.label))}  ${terminalText(answer.label)}`;
+			const summary = `${theme.fg("muted", terminalText(question.label).padEnd(labelWidth))}  ${theme.fg("text", terminalText(answer.label))}`;
 			return expanded ? [theme.fg("muted", terminalText(question.prompt)), summary, ""] : [summary];
 		});
 		return new Text(lines.join("\n").trimEnd(), 0, 0);
