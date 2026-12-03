@@ -1,7 +1,7 @@
-import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
+import { type ExtensionContext, getSelectListTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import { Editor, Key, matchesKey, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { framed, frameBottom, frameTop, rule } from "../look/style.ts";
-import { type Answer, type AskResult, type Draft, type InitialState, type Question, terminalText } from "./questionnaire.ts";
+import { type Answer, type AskResult, type InitialState, type Question, terminalText } from "./questionnaire.ts";
 
 export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], initial: InitialState | undefined, signal: AbortSignal | undefined) {
 	signal?.throwIfAborted();
@@ -22,16 +22,8 @@ export function showQuestionnaire(ctx: ExtensionContext, questions: Question[], 
 		const editing = (question: Question | undefined = questions[tab]) =>
 			question !== undefined && (question.options.length === 0 ? cursor === EDITOR_ROW : cursor === question.options.length);
 		let selected = new Set<string>();
-		const editor = new Editor(tui, {
-			borderColor: (text) => theme.fg("accent", text),
-			selectList: {
-				selectedPrefix: (text) => theme.fg("accent", text),
-				selectedText: (text) => theme.fg("accent", text),
-				description: (text) => theme.fg("muted", text),
-				scrollInfo: (text) => theme.fg("dim", text),
-				noMatch: (text) => theme.fg("warning", text),
-			},
-		});
+		// Its border rows are cut off and it has no autocomplete, so neither colour is ever drawn.
+		const editor = new Editor(tui, { borderColor: (text) => text, selectList: getSelectListTheme() });
 		const refresh = () => {
 			editor.focused = focused && editing();
 			tui.requestRender();
