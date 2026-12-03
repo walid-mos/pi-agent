@@ -21,7 +21,7 @@ import { FrameEditor } from "./editor.ts";
 import { footer } from "./footer.ts";
 import { mcpRenderers } from "./mcp.ts";
 import { drawUserMessages } from "./user-message.ts";
-import { entryItems, type Item, messageItems, runOf } from "./transcript.ts";
+import { entryItems, type Item, messageItems, runsOf } from "./transcript.ts";
 import { GLYPHS } from "./style.ts";
 import { type Call, drawRun } from "./view.ts";
 
@@ -50,13 +50,14 @@ export default function look(pi: ExtensionAPI) {
 	let saved: Item[] = [];
 	/** Items of the messages seen since, which the branch may not hold yet; their calls are dropped once it does. */
 	let recent: Item[][] = [];
-	let items: Item[] = [];
+	/** The run of each call, rebuilt when the items change rather than at every frame. */
+	let runs = new Map<string, string[]>();
 	let theme: Theme | undefined;
 	const thinkingShown = () => pi.getSettings().hideThinkingBlock !== true;
 
 	const join = () => {
 		const known = new Set(saved.flatMap((item) => (item.kind === "call" ? [item.id] : [])));
-		items = [...saved, ...recent.flat().filter((item) => item.kind === "break" || !known.has(item.id))];
+		runs = runsOf([...saved, ...recent.flat().filter((item) => item.kind === "break" || !known.has(item.id))]);
 	};
 	const readBranch = (ctx: ExtensionContext) => {
 		const shown = thinkingShown();
@@ -112,7 +113,7 @@ export default function look(pi: ExtensionAPI) {
 	class Run implements Component {
 		constructor(readonly id: string) {}
 		render(width: number): string[] {
-			const run = (runOf(items, this.id) ?? [this.id]).flatMap((id) => calls.get(id) ?? []);
+			const run = (runs.get(this.id) ?? [this.id]).flatMap((id) => calls.get(id) ?? []);
 			if (!theme || run[0]?.id !== this.id) return [];
 			return drawRun(run, theme, width);
 		}

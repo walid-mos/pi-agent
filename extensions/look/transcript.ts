@@ -36,13 +36,17 @@ export function entryItems(entry: Entry, thinkingShown: boolean): Item[] {
 	return [];
 }
 
-/** The calls of the run that holds `id`, in order: the calls around it with no break between them. */
-export function runOf(items: readonly Item[], id: string): string[] | undefined {
-	const index = items.findIndex((item) => item.kind === "call" && item.id === id);
-	if (index === -1) return undefined;
-	let start = index;
-	while (start > 0 && items[start - 1].kind === "call") start--;
-	let end = index;
-	while (end < items.length - 1 && items[end + 1].kind === "call") end++;
-	return items.slice(start, end + 1).map((item) => (item as { id: string }).id);
+/** The run of each call, by call id: the calls around it, in order, with no break between them. */
+export function runsOf(items: readonly Item[]): Map<string, string[]> {
+	const runs = new Map<string, string[]>();
+	let run: string[] = [];
+	for (const item of items) {
+		if (item.kind === "break") {
+			run = [];
+			continue;
+		}
+		run.push(item.id);
+		if (!runs.has(item.id)) runs.set(item.id, run);
+	}
+	return runs;
 }
