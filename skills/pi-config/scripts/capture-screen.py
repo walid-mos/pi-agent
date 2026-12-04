@@ -165,6 +165,8 @@ class Terminal:
         self.cell_px = cell_px
         self.query_log = query_log
         self.pending = ""
+        # Inside a synchronized update (mode 2026) the screen is half redrawn: a shot waits for its end.
+        self.syncing = False
 
     def feed(self, text: str) -> None:
         buf = self.pending + text
@@ -199,6 +201,8 @@ class Terminal:
                 return j + 1, None  # malformed: drop the ESC
             params, inter, final = m.groups()
             self._csi_query(params, inter, final)
+            if params == "?2026" and final in "hl":
+                self.syncing = final == "h"
             if inter or (params and params[0] in "<=>"):
                 return m.end(), None
             if final == "m":
@@ -566,10 +570,12 @@ def capture(argv: list[str], args: argparse.Namespace, palette: dict, appearance
         """Feeds the screen until `settle` seconds pass without output, at most `seconds`. False once Pi exited."""
         deadline = time.monotonic() + seconds
         last = time.monotonic()
-        while time.monotonic() < deadline:
+        # A frame begun before the deadline is read to its end, for at most this long, so no shot shows half of one.
+        finish_frame = 1.0
+        while time.monotonic() < deadline or (term.syncing and time.monotonic() < deadline + finish_frame):
             data = read_some(fd)
             if data is None:
-                if time.monotonic() - last >= args.settle:
+                if time.monotonic() - last >= args.settle and not term.syncing:
                     break
                 continue
             if not data:
