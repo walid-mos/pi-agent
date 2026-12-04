@@ -2,8 +2,8 @@ import Base
 import ./policy.bend as Policy
 
 # The routing contract of group/router. Each law rejects a concrete regression or past failure mode observed in
-# production logs (the Dec 3 GLM 40k+ affinity trap, mid-turn GLM runaway, DeepSeek compaction costs, <hc> evictions,
-# high-reasoning checkpoints, Inco leaking into Write/Review).
+# production logs (the Dec 3 GLM 168k+ affinity trap, mid-turn GLM runaway, DeepSeek compaction costs, <hc> evictions,
+# high-reasoning checkpoints, Inco leaking into Write/Review) while keeping GLM available for debug up to 100k/168k.
 
 # --- Harness checkpoints and compactions go to Mini at low effort, never hitting Inco or burning high reasoning.
 
@@ -45,7 +45,7 @@ law code_review_goes_to_review:
   for high_effort: Bool
   {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.CodeReview{}}, size, has_hc, high_effort}, session}) == Policy.Outcome{Policy.Review{}, Policy.Inherit{}} : Policy.Outcome}
 
-# --- Explicit high+ effort falls into Think before any short Inco rule can claim the turn.
+# --- Explicit high+ effort falls into Think before any guarded Inco rule can claim the turn.
 
 law high_effort_unclaimed_goes_to_think:
   for session: Policy.Session
@@ -59,51 +59,51 @@ law high_effort_small_code_goes_to_think:
   for has_hc: Bool
   {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.SmallCode{}}, size, has_hc, True{}}, session}) == Policy.Outcome{Policy.Think{}, Policy.Inherit{}} : Policy.Outcome}
 
-# --- Short non-<hc> Inco intents: accepted below 40k without <hc> and without high effort; QuickBuild & Quick pinned low.
+# --- Guarded Inco intents: Search (<100k, auto), QuickBuild (<60k, auto), Quick (<40k, low), all without <hc>.
 
-law short_user_search_goes_to_search:
+law mid_session_debug_serves_glm:
   for session: Policy.Session
-  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Investigate{}}, Policy.Under40k{}, False{}, False{}}, session}) == Policy.Outcome{Policy.Search{}, Policy.Inherit{}} : Policy.Outcome}
+  {Policy.served_model(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Investigate{}}, Policy.Between60kAnd100k{}, False{}, False{}}, session}) == Policy.Glm{} : Policy.Model}
 
-law short_user_small_code_goes_to_quick_build_at_low:
+law under_60k_small_code_goes_to_quick_build_auto:
   for session: Policy.Session
-  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.SmallCode{}}, Policy.Under40k{}, False{}, False{}}, session}) == Policy.Outcome{Policy.QuickBuild{}, Policy.PinLow{}} : Policy.Outcome}
+  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.SmallCode{}}, Policy.Between45kAnd60k{}, False{}, False{}}, session}) == Policy.Outcome{Policy.QuickBuild{}, Policy.Inherit{}} : Policy.Outcome}
 
 law short_user_lookup_goes_to_quick_at_low:
   for session: Policy.Session
   {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Lookup{}}, Policy.Under40k{}, False{}, False{}}, session}) == Policy.Outcome{Policy.Quick{}, Policy.PinLow{}} : Policy.Outcome}
 
-# --- Rejection of short Inco intents when >= 40k or when <hc> is present: keep the warm session model.
-
-law hc_small_code_keeps_session:
-  for target: Policy.Target
-  for size: Policy.ContextSize
-  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.SmallCode{}}, size, True{}, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
+# --- Rejection of guarded Inco intents above their respective thresholds or when <hc> is present.
 
 law hc_search_keeps_session:
   for target: Policy.Target
   for size: Policy.ContextSize
   {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Investigate{}}, size, True{}, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
 
+law hc_small_code_keeps_session:
+  for target: Policy.Target
+  for size: Policy.ContextSize
+  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.SmallCode{}}, size, True{}, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
+
 law hc_lookup_keeps_session:
   for target: Policy.Target
   for size: Policy.ContextSize
   {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Lookup{}}, size, True{}, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
 
-law over_40k_small_code_keeps_session:
+law over_100k_search_keeps_session:
   for target: Policy.Target
   for has_hc: Bool
-  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.SmallCode{}}, Policy.Over45k{}, has_hc, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
+  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Investigate{}}, Policy.Between100kAnd168k{}, has_hc, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
 
-law over_40k_search_keeps_session:
+law over_60k_small_code_keeps_session:
   for target: Policy.Target
   for has_hc: Bool
-  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Investigate{}}, Policy.Over45k{}, has_hc, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
+  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.SmallCode{}}, Policy.Between60kAnd100k{}, has_hc, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
 
 law over_40k_lookup_keeps_session:
   for target: Policy.Target
   for has_hc: Bool
-  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Lookup{}}, Policy.Over45k{}, has_hc, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
+  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Lookup{}}, Policy.Between40kAnd45k{}, has_hc, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
 
 # --- Unclaimed turns (including <hc> notifications) keep the warm session group; fresh unclaimed turns start on Write (Sol).
 
@@ -125,23 +125,37 @@ law fresh_unclaimed_turn_goes_to_write:
   for has_hc: Bool
   {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.NoIntent{}, size, has_hc, False{}}, Policy.Fresh{}}) == Policy.Outcome{Policy.Write{}, Policy.Inherit{}} : Policy.Outcome}
 
-# --- A tool result inside a turn keeps the turn's group; above Inco's 45k cap, served_model graduates off Inco.
+# --- Tool results stay in their turn's target; hard model context caps evict Deepseek >45k and all Inco >168k.
 
 law tool_result_stays_in_target:
   for target: Policy.Target
   for size: Policy.ContextSize
   {Policy.route(Policy.router(), Policy.Inside{target, size}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
 
-law over_45k_start_never_serves_inco:
+law debug_inside_turn_up_to_168k_keeps_glm:
+  {Policy.served_model(Policy.router(), Policy.Inside{Policy.Search{}, Policy.Between100kAnd168k{}}) == Policy.Glm{} : Policy.Model}
+
+def is_deepseek(m: Policy.Model) -> Bool:
+  match m:
+    case Policy.Deepseek{}:
+      True{}
+    case _:
+      False{}
+
+law over_45k_inside_turn_never_serves_deepseek:
+  for target: Policy.Target
+  {is_deepseek(Policy.served_model(Policy.router(), Policy.Inside{target, Policy.Between45kAnd60k{}})) == False{} : Bool}
+
+law over_168k_start_never_serves_inco:
   for said: Policy.Said
   for high_effort: Bool
   for session: Policy.Session
   for has_hc: Bool
-  {Policy.is_inco(Policy.served_model(Policy.router(), Policy.Start{Policy.User{said, Policy.Over45k{}, has_hc, high_effort}, session})) == False{} : Bool}
+  {Policy.is_inco(Policy.served_model(Policy.router(), Policy.Start{Policy.User{said, Policy.Over168k{}, has_hc, high_effort}, session})) == False{} : Bool}
 
-law over_45k_inside_turn_never_serves_inco:
+law over_168k_inside_turn_never_serves_inco:
   for target: Policy.Target
-  {Policy.is_inco(Policy.served_model(Policy.router(), Policy.Inside{target, Policy.Over45k{}})) == False{} : Bool}
+  {Policy.is_inco(Policy.served_model(Policy.router(), Policy.Inside{target, Policy.Over168k{}})) == False{} : Bool}
 
 law fresh_hc_never_serves_inco:
   for said: Policy.Said
@@ -162,7 +176,7 @@ def match_names_intent(cond: Policy.Match, i: Policy.Intent) -> Bool:
   match cond:
     case Policy.WhenIntent{j}:
       Policy.same_intent(j, i)
-    case Policy.WhenShortUserIntent{j}:
+    case Policy.WhenGuardedIntent{j, lim}:
       Policy.same_intent(j, i)
     case _:
       False{}

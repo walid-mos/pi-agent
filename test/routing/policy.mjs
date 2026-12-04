@@ -181,7 +181,7 @@ function io_eff(k, run) {
 // =======
 
 function $router() {
-  return {$: "Router", "first": {$: "Write"}, "rest": {$: "Con", "head": {$: "FrontendBuild"}, "tail": {$: "Con", "head": {$: "Build"}, "tail": {$: "Con", "head": {$: "Think"}, "tail": {$: "Con", "head": {$: "Review"}, "tail": {$: "Con", "head": {$: "Search"}, "tail": {$: "Con", "head": {$: "QuickBuild"}, "tail": {$: "Con", "head": {$: "Quick"}, "tail": {$: "Con", "head": {$: "Mini"}, "tail": {$: "Nil"}}}}}}}}}, "rules": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCheckpoint"}, "use": {$: "Mini"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCompact"}, "use": {$: "Mini"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Plan"}}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Frontend"}}, "use": {$: "FrontendBuild"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "BigCode"}}, "use": {$: "Build"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "CodeReview"}}, "use": {$: "Review"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenHighEffort"}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenShortUserIntent", "intent": {$: "Investigate"}}, "use": {$: "Search"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenShortUserIntent", "intent": {$: "SmallCode"}}, "use": {$: "QuickBuild"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenShortUserIntent", "intent": {$: "Lookup"}}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Nil"}}}}}}}}}}}, "stays": {$: "KeepSession"}, "effort": {$: "Auto"}};
+  return {$: "Router", "first": {$: "Write"}, "rest": {$: "Con", "head": {$: "FrontendBuild"}, "tail": {$: "Con", "head": {$: "Build"}, "tail": {$: "Con", "head": {$: "Think"}, "tail": {$: "Con", "head": {$: "Review"}, "tail": {$: "Con", "head": {$: "Search"}, "tail": {$: "Con", "head": {$: "QuickBuild"}, "tail": {$: "Con", "head": {$: "Quick"}, "tail": {$: "Con", "head": {$: "Mini"}, "tail": {$: "Nil"}}}}}}}}}, "rules": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCheckpoint"}, "use": {$: "Mini"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCompact"}, "use": {$: "Mini"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Plan"}}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Frontend"}}, "use": {$: "FrontendBuild"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "BigCode"}}, "use": {$: "Build"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "CodeReview"}}, "use": {$: "Review"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenHighEffort"}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenGuardedIntent", "intent": {$: "Investigate"}, "limit": {$: "Max100k"}}, "use": {$: "Search"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenGuardedIntent", "intent": {$: "SmallCode"}, "limit": {$: "Max60k"}}, "use": {$: "QuickBuild"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenGuardedIntent", "intent": {$: "Lookup"}, "limit": {$: "Max40k"}}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Nil"}}}}}}}}}}}, "stays": {$: "KeepSession"}, "effort": {$: "Auto"}};
 }
 
 function $primary_of(_t_0) {
@@ -236,12 +236,28 @@ function $intent_sure() {
   return 50;
 }
 
-function $quick_max_tokens() {
-  return "40000";
+function $token_limit_value(_lim_0) {
+  if (_lim_0.$ === "Max40k") {
+    return "40000";
+  } else if (_lim_0.$ === "Max60k") {
+    return "60000";
+  } else {
+    return "100000";
+  }
 }
 
-function $inco_context_cap() {
-  return "45000";
+function $model_context_cap(_m_0) {
+  if (_m_0.$ === "Deepseek") {
+    return "45000";
+  } else if (_m_0.$ === "Glm") {
+    return "168000";
+  } else {
+    return "";
+  }
+}
+
+function $capped_models() {
+  return {$: "Con", "head": {$: "Deepseek"}, "tail": {$: "Con", "head": {$: "Glm"}, "tail": {$: "Nil"}}};
 }
 
 function $checkpoint_prefix() {
@@ -403,17 +419,49 @@ function $intent_is(_said_0, _want_0) {
   }
 }
 
-function $is_under_40k(_s_0) {
-  if (_s_0.$ === "Under40k") {
-    return true;
+function $under_limit(_lim_0, _s_0) {
+  if (_lim_0.$ === "Max40k") {
+    if (_s_0.$ === "Under40k") {
+      return true;
+    } else {
+      return false;
+    }
+  } else if (_lim_0.$ === "Max60k") {
+    if (_s_0.$ === "Under40k") {
+      return true;
+    } else if (_s_0.$ === "Between40kAnd45k") {
+      return true;
+    } else if (_s_0.$ === "Between45kAnd60k") {
+      return true;
+    } else {
+      return false;
+    }
   } else {
-    return false;
+    if (_s_0.$ === "Under40k") {
+      return true;
+    } else if (_s_0.$ === "Between40kAnd45k") {
+      return true;
+    } else if (_s_0.$ === "Between45kAnd60k") {
+      return true;
+    } else if (_s_0.$ === "Between60kAnd100k") {
+      return true;
+    } else {
+      return false;
+    }
   }
 }
 
-function $fits_context_flag(_inco_0, _s_0) {
-  if (_inco_0) {
-    if (_s_0.$ === "Over45k") {
+function $fits_context(_m_0, _s_0) {
+  if (_m_0.$ === "Deepseek") {
+    if (_s_0.$ === "Under40k") {
+      return true;
+    } else if (_s_0.$ === "Between40kAnd45k") {
+      return true;
+    } else {
+      return false;
+    }
+  } else if (_m_0.$ === "Glm") {
+    if (_s_0.$ === "Over168k") {
       return false;
     } else {
       return true;
@@ -423,12 +471,8 @@ function $fits_context_flag(_inco_0, _s_0) {
   }
 }
 
-function $fits_context(_m_0, _s_0) {
-  return $fits_context_flag($$is_inco(_m_0), _s_0);
-}
-
-function $short_non_hc_flag(_under_0, _has_hc_0) {
-  if (_under_0) {
+function $guarded_ok_flag(_within_0, _has_hc_0) {
+  if (_within_0) {
     if (!_has_hc_0) {
       return true;
     } else {
@@ -439,8 +483,8 @@ function $short_non_hc_flag(_under_0, _has_hc_0) {
   }
 }
 
-function $short_non_hc(_s_0, _has_hc_0) {
-  return $short_non_hc_flag($$is_under_40k(_s_0), _has_hc_0);
+function $guarded_ok(_s_0, _lim_0, _has_hc_0) {
+  return $guarded_ok_flag($$under_limit(_lim_0, _s_0), _has_hc_0);
 }
 
 function $rule_matches(_cond_0, _turn_0) {
@@ -473,11 +517,12 @@ function $rule_matches(_cond_0, _turn_0) {
     }
   } else {
     const _want_1 = _cond_0["intent"];
+    const _lim_0 = _cond_0["limit"];
     if (_turn_0.$ === "User") {
       const _said_2 = _turn_0["said"];
       const _size_2 = _turn_0["size"];
       const _has_hc_2 = _turn_0["has_hc"];
-      return $Bool_and($$short_non_hc(_size_2, _has_hc_2), $$intent_is(_said_2, _want_1));
+      return $Bool_and($$guarded_ok(_size_2, _lim_0, _has_hc_2), $$intent_is(_said_2, _want_1));
     } else {
       return false;
     }
@@ -564,7 +609,7 @@ function $size_of_turn(_turn_0) {
     const _size_0 = _turn_0["size"];
     return _size_0;
   } else {
-    return {$: "Over45k"};
+    return {$: "Over168k"};
   }
 }
 
@@ -599,9 +644,8 @@ function $Bool_and(_a_0, _b_0) {
 
 const $$primary_of = $primary_of;
 const $$backups_of = $backups_of;
-const $$is_inco = $is_inco;
-const $$is_under_40k = $is_under_40k;
-const $$short_non_hc = $short_non_hc;
+const $$under_limit = $under_limit;
+const $$guarded_ok = $guarded_ok;
 const $$intent_is = $intent_is;
 const $$rule_matches = $rule_matches;
 const $$find = $find;
@@ -616,8 +660,9 @@ const $$members_of_target = $members_of_target;export default {
   "backups_of": run_lib((a0) => run_loop($backups_of(a0)), 1),
   "members_of_target": run_lib((a0) => run_loop($members_of_target(a0)), 1),
   "intent_sure": run_lib(() => run_loop($intent_sure()), 0),
-  "quick_max_tokens": run_lib(() => str_out(run_loop($quick_max_tokens())), 0),
-  "inco_context_cap": run_lib(() => str_out(run_loop($inco_context_cap())), 0),
+  "token_limit_value": run_lib((a0) => str_out(run_loop($token_limit_value(a0))), 1),
+  "model_context_cap": run_lib((a0) => str_out(run_loop($model_context_cap(a0))), 1),
+  "capped_models": run_lib(() => run_loop($capped_models()), 0),
   "checkpoint_prefix": run_lib(() => str_out(run_loop($checkpoint_prefix())), 0),
   "hc_marker": run_lib(() => str_out(run_loop($hc_marker())), 0),
   "classifiers": run_lib(() => run_loop($classifiers()), 0),
@@ -628,11 +673,10 @@ const $$members_of_target = $members_of_target;export default {
   "text_of": run_lib((a0) => str_out(run_loop($text_of(a0))), 1),
   "same_intent": run_lib((a0,a1) => run_loop($same_intent(a0,a1)), 2),
   "intent_is": run_lib((a0,a1) => run_loop($intent_is(a0,a1)), 2),
-  "is_under_40k": run_lib((a0) => run_loop($is_under_40k(a0)), 1),
-  "fits_context_flag": run_lib((a0,a1) => run_loop($fits_context_flag(a0,a1)), 2),
+  "under_limit": run_lib((a0,a1) => run_loop($under_limit(a0,a1)), 2),
   "fits_context": run_lib((a0,a1) => run_loop($fits_context(a0,a1)), 2),
-  "short_non_hc_flag": run_lib((a0,a1) => run_loop($short_non_hc_flag(a0,a1)), 2),
-  "short_non_hc": run_lib((a0,a1) => run_loop($short_non_hc(a0,a1)), 2),
+  "guarded_ok_flag": run_lib((a0,a1) => run_loop($guarded_ok_flag(a0,a1)), 2),
+  "guarded_ok": run_lib((a0,a1,a2) => run_loop($guarded_ok(a0,a1,a2)), 3),
   "rule_matches": run_lib((a0,a1) => run_loop($rule_matches(a0,a1)), 2),
   "choose": run_lib((a0,a1,a2) => run_loop($choose(a0,a1,a2)), 3),
   "find": run_lib((a0,a1) => run_loop($find(a0,a1)), 2),

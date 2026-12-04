@@ -24,10 +24,10 @@ const renderRule = (rule) => {
     case "WhenIntent":
       out.intent = policy.text_of(rule.cond.intent);
       break;
-    case "WhenShortUserIntent":
+    case "WhenGuardedIntent":
       out.intent = policy.text_of(rule.cond.intent);
       out.where = [
-        { field: "tokens", op: "lt", value: policy.quick_max_tokens() },
+        { field: "tokens", op: "lt", value: policy.token_limit_value(rule.cond.limit) },
         { field: "message", op: "excludes", value: policy.hc_marker() },
       ];
       break;

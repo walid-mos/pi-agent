@@ -50,11 +50,20 @@ type RuleEffort is Data:
   Inherit{}
   PinLow{}
 
-# Request context size relative to the 40k rule guard and the 45k hard context cap on inco/*.
+# Request context size bands relative to rule guards (40k, 60k, 100k) and hard model caps (Deepseek 45k, Glm 168k).
 type ContextSize is Data:
   Under40k{}
   Between40kAnd45k{}
-  Over45k{}
+  Between45kAnd60k{}
+  Between60kAnd100k{}
+  Between100kAnd168k{}
+  Over168k{}
+
+# Upper token bound attached to an Inco intent rule.
+type TokenLimit is Data:
+  Max40k{}
+  Max60k{}
+  Max100k{}
 
 # Condition attached to a rule: a deterministic trigger or an intent (with optional guards).
 type Match is Data:
@@ -62,7 +71,7 @@ type Match is Data:
   WhenCompact{}
   WhenHighEffort{}
   WhenIntent{intent: Intent}
-  WhenShortUserIntent{intent: Intent}
+  WhenGuardedIntent{intent: Intent, limit: TokenLimit}
 
 type Rule is Data:
   Rule{cond: Match, use: Target, effort: RuleEffort}
@@ -104,9 +113,9 @@ def router() -> Router:
       Rule{WhenIntent{BigCode{}}, Build{}, Inherit{}},
       Rule{WhenIntent{CodeReview{}}, Review{}, Inherit{}},
       Rule{WhenHighEffort{}, Think{}, Inherit{}},
-      Rule{WhenShortUserIntent{Investigate{}}, Search{}, Inherit{}},
-      Rule{WhenShortUserIntent{SmallCode{}}, QuickBuild{}, PinLow{}},
-      Rule{WhenShortUserIntent{Lookup{}}, Quick{}, PinLow{}}
+      Rule{WhenGuardedIntent{Investigate{}, Max100k{}}, Search{}, Inherit{}},
+      Rule{WhenGuardedIntent{SmallCode{}, Max60k{}}, QuickBuild{}, Inherit{}},
+      Rule{WhenGuardedIntent{Lookup{}, Max40k{}}, Quick{}, PinLow{}}
     ],
     KeepSession{},
     Auto{}}
@@ -160,13 +169,29 @@ def members_of_target(+t: Target) -> List<&2, Model>:
 def intent_sure() -> Nat:
   50n
 
-# Context guard (in tokens) above which short Inco intents stop matching.
-def quick_max_tokens() -> String:
-  "40000"
+# Token string for each rule's upper bound.
+def token_limit_value(lim: TokenLimit) -> String:
+  match lim:
+    case Max40k{}:
+      "40000"
+    case Max60k{}:
+      "60000"
+    case Max100k{}:
+      "100000"
 
-# Hard Magpie model context cap (in tokens) applied to inco/* so Magpie excludes Inco above it.
-def inco_context_cap() -> String:
-  "45000"
+# Per-model hard Magpie context caps (in tokens). Empty string means no custom cap (vendor default).
+def model_context_cap(m: Model) -> String:
+  match m:
+    case Deepseek{}:
+      "45000"
+    case Glm{}:
+      "168000"
+    case _:
+      ""
+
+# Models whose custom Magpie context cap is managed by apply.sh and verified by check-live.sh.
+def capped_models() -> List<&2, Model>:
+  [Deepseek{}, Glm{}]
 
 # Prefix identifying Pi's checkpoint harness requests and substring identifying herdr-core notifications.
 def checkpoint_prefix() -> String:
@@ -285,32 +310,55 @@ def intent_is(said: Said, want: Intent) -> Bool:
     case _:
       False{}
 
-def is_under_40k(s: ContextSize) -> Bool:
-  match s:
-    case Under40k{}:
+def under_limit(lim: TokenLimit, s: ContextSize) -> Bool:
+  match lim s:
+    case Max40k{} Under40k{}:
       True{}
-    case _:
+    case Max40k{} _:
+      False{}
+    case Max60k{} Under40k{}:
+      True{}
+    case Max60k{} Between40kAnd45k{}:
+      True{}
+    case Max60k{} Between45kAnd60k{}:
+      True{}
+    case Max60k{} _:
+      False{}
+    case Max100k{} Under40k{}:
+      True{}
+    case Max100k{} Between40kAnd45k{}:
+      True{}
+    case Max100k{} Between45kAnd60k{}:
+      True{}
+    case Max100k{} Between60kAnd100k{}:
+      True{}
+    case Max100k{} _:
       False{}
 
-def fits_context_flag(inco: Bool, s: ContextSize) -> Bool:
-  match inco s:
-    case True{} Over45k{}:
+def fits_context(m: Model, s: ContextSize) -> Bool:
+  match m s:
+    case Deepseek{} Under40k{}:
+      True{}
+    case Deepseek{} Between40kAnd45k{}:
+      True{}
+    case Deepseek{} _:
       False{}
+    case Glm{} Over168k{}:
+      False{}
+    case Glm{} _:
+      True{}
     case _ _:
       True{}
 
-def fits_context(m: Model, s: ContextSize) -> Bool:
-  fits_context_flag(is_inco(m), s)
-
-def short_non_hc_flag(under: Bool, has_hc: Bool) -> Bool:
-  match under has_hc:
+def guarded_ok_flag(within: Bool, has_hc: Bool) -> Bool:
+  match within has_hc:
     case True{} False{}:
       True{}
     case _ _:
       False{}
 
-def short_non_hc(s: ContextSize, has_hc: Bool) -> Bool:
-  short_non_hc_flag(is_under_40k(s), has_hc)
+def guarded_ok(s: ContextSize, lim: TokenLimit, has_hc: Bool) -> Bool:
+  guarded_ok_flag(under_limit(lim, s), has_hc)
 
 def rule_matches(cond: Match, turn: Turn) -> Bool:
   match cond turn:
@@ -322,8 +370,8 @@ def rule_matches(cond: Match, turn: Turn) -> Bool:
       high_effort
     case WhenIntent{want} User{said, size, has_hc, high_effort}:
       intent_is(said, want)
-    case WhenShortUserIntent{want} User{said, size, has_hc, high_effort}:
-      Bool.and(short_non_hc(size, has_hc), intent_is(said, want))
+    case WhenGuardedIntent{want, lim} User{said, size, has_hc, high_effort}:
+      Bool.and(guarded_ok(size, lim, has_hc), intent_is(said, want))
     case _ _:
       False{}
 
@@ -388,7 +436,7 @@ def size_of_turn(turn: Turn) -> ContextSize:
     case User{said, size, has_hc, high_effort}:
       size
     case _:
-      Over45k{}
+      Over168k{}
 
 def size_of_request(req: Request) -> ContextSize:
   match req:

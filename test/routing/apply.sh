@@ -1,10 +1,17 @@
 #!/bin/sh
-# Replace the router, its model groups, and the Inco context cap on the gateway in one verified run.
+# Replace the router, its model groups, and the per-model context caps on the gateway in one verified run.
 set -eu
 cd "$(dirname "$0")"
 sh ./check-policy.sh
 
-inco_cap=$(node --input-type=module -e 'import policy from "./policy.mjs"; console.log(policy.inco_context_cap());')
+caps=$(node --input-type=module -e '
+  import policy from "./policy.mjs";
+  const list = (l) => (l.$ === "Nil" ? [] : [l.head, ...list(l.tail)]);
+  for (const m of list(policy.capped_models())) {
+    const cap = policy.model_context_cap(m);
+    if (cap) console.log(`${policy.ref_of(m)} ${cap}`);
+  }
+')
 
 timeout 60 ssh -o BatchMode=yes magpie 'python3 -I -c '\''
 import json, os, pathlib, stat, sys, tempfile
@@ -56,4 +63,11 @@ finally:
 print(f"Previous configuration saved to {backup}")
 '\''' < router.json
 
-timeout 60 ssh -o BatchMode=yes magpie "su - magpie -c \"/home/magpie/.local/bin/magpie model context 'inco/*' $inco_cap\""
+# Clear any legacy provider-wide inco/* cap so per-model caps from policy.bend are the sole source of truth.
+if timeout 30 ssh -n -o BatchMode=yes magpie "su - magpie -c '/home/magpie/.local/bin/magpie model specs'" | grep -q '^[[:space:]]*inco/\*[[:space:]]'; then
+  timeout 60 ssh -n -o BatchMode=yes magpie "su - magpie -c \"/home/magpie/.local/bin/magpie model context 'inco/*' --reset\""
+fi
+printf '%s\n' "$caps" | while read -r model cap; do
+  [ -n "$model" ] || continue
+  timeout 60 ssh -n -o BatchMode=yes magpie "su - magpie -c \"/home/magpie/.local/bin/magpie model context '$model' $cap\""
+done

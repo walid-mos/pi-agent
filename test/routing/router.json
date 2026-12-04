@@ -65,7 +65,7 @@
      {
       "field": "tokens",
       "op": "lt",
-      "value": "40000"
+      "value": "100000"
      },
      {
       "field": "message",
@@ -76,13 +76,12 @@
    },
    {
     "use": "group/quick-build",
-    "useEffort": "low",
     "intent": "Write or change code for a small, self-contained quick fix in known code, or a single operational command (git commit, PR, merge, install/configure tools, edit dotfiles/config) - not starting or resuming a ticket, feature, or handoff.",
     "where": [
      {
       "field": "tokens",
       "op": "lt",
-      "value": "40000"
+      "value": "60000"
      },
      {
       "field": "message",

@@ -1,6 +1,6 @@
 // Replays Pi's logged group/router turns (JSON lines from check-live.sh on stdin) through the proven served_model()
 // and fails on any turn Magpie sent elsewhere. A turn whose first try failed over is counted, not compared:
-// served_model() says where a turn goes first after applying rules and Inco's context cap.
+// served_model() says where a turn goes first after applying rules and per-model context caps.
 import fs from "node:fs";
 import policy from "./policy.mjs";
 
@@ -14,17 +14,23 @@ for (const $ of TARGETS) {
   if (!targetByPrimaryRef.has(ref)) targetByPrimaryRef.set(ref, { $ });
 }
 const intentByText = new Map(INTENTS.map(($) => [policy.text_of({ $ }), { $ }]));
-const MAX_QUICK_TOKENS = Number(policy.quick_max_tokens());
-const INCO_CAP = Number(policy.inco_context_cap());
+const MAX_40K = Number(policy.token_limit_value({ $: "Max40k" }));
+const MAX_60K = Number(policy.token_limit_value({ $: "Max60k" }));
+const MAX_100K = Number(policy.token_limit_value({ $: "Max100k" }));
+const DEEPSEEK_CAP = Number(policy.model_context_cap({ $: "Deepseek" }));
+const GLM_CAP = Number(policy.model_context_cap({ $: "Glm" }));
 
 const lines = fs.readFileSync(0, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
 const { since } = lines.pop();
 
 const sizeOf = (tokens) => {
   const n = tokens ?? 0;
-  if (n < MAX_QUICK_TOKENS) return { $: "Under40k" };
-  if (n <= INCO_CAP) return { $: "Between40kAnd45k" };
-  return { $: "Over45k" };
+  if (n < MAX_40K) return { $: "Under40k" };
+  if (n <= DEEPSEEK_CAP) return { $: "Between40kAnd45k" };
+  if (n < MAX_60K) return { $: "Between45kAnd60k" };
+  if (n < MAX_100K) return { $: "Between60kAnd100k" };
+  if (n <= GLM_CAP) return { $: "Between100kAnd168k" };
+  return { $: "Over168k" };
 };
 const intentOf = (text, rec) => {
   const intent = intentByText.get(text);
@@ -44,11 +50,12 @@ const turnOf = (rec) => {
   const size = sizeOf(rec.tokens);
   const said = saidOf(rec);
   const highEffort = HIGH_EFFORTS.has(rec.effort);
-  // Routing logs do not store raw user messages; if Lookup was not offered despite tokens < 40k and non-high effort,
-  // <hc was present.
+  // Routing logs do not store raw user messages; if Investigate was not offered despite tokens < 100k and non-high
+  // effort, <hc was present.
   const offered = rec.classified?.intents || [];
-  const lookupOffered = offered.includes(policy.text_of({ $: "Lookup" }));
-  const hasHc = size.$ === "Under40k" && !highEffort && offered.length > 0 && !lookupOffered;
+  const searchOffered = offered.includes(policy.text_of({ $: "Investigate" }));
+  const under100k = (rec.tokens ?? 0) < MAX_100K;
+  const hasHc = under100k && !highEffort && offered.length > 0 && !searchOffered;
   return {
     $: "User",
     said,
