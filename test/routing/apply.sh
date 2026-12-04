@@ -1,8 +1,10 @@
 #!/bin/sh
-# Replace the router and its model groups in one file update.
+# Replace the router, its model groups, and the Inco context cap on the gateway in one verified run.
 set -eu
 cd "$(dirname "$0")"
 sh ./check-policy.sh
+
+inco_cap=$(node --input-type=module -e 'import policy from "./policy.mjs"; console.log(policy.inco_context_cap());')
 
 timeout 60 ssh -o BatchMode=yes magpie 'python3 -I -c '\''
 import json, os, pathlib, stat, sys, tempfile
@@ -53,3 +55,5 @@ finally:
     replacement.unlink(missing_ok=True)
 print(f"Previous configuration saved to {backup}")
 '\''' < router.json
+
+timeout 60 ssh -o BatchMode=yes magpie "su - magpie -c \"/home/magpie/.local/bin/magpie model context 'inco/*' $inco_cap\""

@@ -181,55 +181,67 @@ function io_eff(k, run) {
 // =======
 
 function $router() {
-  return {$: "Router", "first": {$: "Write"}, "rest": {$: "Con", "head": {$: "Build"}, "tail": {$: "Con", "head": {$: "Think"}, "tail": {$: "Con", "head": {$: "Review"}, "tail": {$: "Con", "head": {$: "Search"}, "tail": {$: "Con", "head": {$: "Quick"}, "tail": {$: "Con", "head": {$: "QuickBuild"}, "tail": {$: "Nil"}}}}}}}, "rules": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCheckpoint"}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCompact"}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Plan"}}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "BigCode"}}, "use": {$: "Build"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "CodeReview"}}, "use": {$: "Review"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Investigate"}}, "use": {$: "Search"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "SmallCode"}}, "use": {$: "QuickBuild"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenShortUserIntent", "intent": {$: "Lookup"}}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Nil"}}}}}}}}}, "stays": {$: "KeepSession"}, "effort": {$: "Auto"}};
-}
-
-function $mini_members() {
-  return {$: "Con", "head": {$: "Luna"}, "tail": {$: "Con", "head": {$: "Hydrogen"}, "tail": {$: "Nil"}}};
+  return {$: "Router", "first": {$: "Write"}, "rest": {$: "Con", "head": {$: "FrontendBuild"}, "tail": {$: "Con", "head": {$: "Build"}, "tail": {$: "Con", "head": {$: "Think"}, "tail": {$: "Con", "head": {$: "Review"}, "tail": {$: "Con", "head": {$: "Search"}, "tail": {$: "Con", "head": {$: "QuickBuild"}, "tail": {$: "Con", "head": {$: "Quick"}, "tail": {$: "Con", "head": {$: "Mini"}, "tail": {$: "Nil"}}}}}}}}}, "rules": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCheckpoint"}, "use": {$: "Mini"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCompact"}, "use": {$: "Mini"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Plan"}}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Frontend"}}, "use": {$: "FrontendBuild"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "BigCode"}}, "use": {$: "Build"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "CodeReview"}}, "use": {$: "Review"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenHighEffort"}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenShortUserIntent", "intent": {$: "Investigate"}}, "use": {$: "Search"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenShortUserIntent", "intent": {$: "SmallCode"}}, "use": {$: "QuickBuild"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenShortUserIntent", "intent": {$: "Lookup"}}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Nil"}}}}}}}}}}}, "stays": {$: "KeepSession"}, "effort": {$: "Auto"}};
 }
 
 function $primary_of(_t_0) {
   if (_t_0.$ === "Write") {
     return {$: "Sol"};
-  } else if (_t_0.$ === "Build") {
+  } else if (_t_0.$ === "FrontendBuild") {
     return {$: "Opus"};
+  } else if (_t_0.$ === "Build") {
+    return {$: "Neon"};
   } else if (_t_0.$ === "Think") {
     return {$: "Fable"};
   } else if (_t_0.$ === "Review") {
     return {$: "Sol"};
   } else if (_t_0.$ === "Search") {
     return {$: "Glm"};
+  } else if (_t_0.$ === "QuickBuild") {
+    return {$: "Glm"};
   } else if (_t_0.$ === "Quick") {
     return {$: "Deepseek"};
   } else {
-    return {$: "Glm"};
+    return {$: "Luna"};
   }
 }
 
 function $backups_of(_t_0) {
   if (_t_0.$ === "Write") {
-    return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
+    return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Neon"}, "tail": {$: "Nil"}}};
+  } else if (_t_0.$ === "FrontendBuild") {
+    return {$: "Con", "head": {$: "Neon"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
   } else if (_t_0.$ === "Build") {
-    return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Fable"}, "tail": {$: "Nil"}}};
+    return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
   } else if (_t_0.$ === "Think") {
     return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
   } else if (_t_0.$ === "Review") {
-    return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Glm"}, "tail": {$: "Nil"}}};
+    return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Neon"}, "tail": {$: "Nil"}}};
   } else if (_t_0.$ === "Search") {
     return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
+  } else if (_t_0.$ === "QuickBuild") {
+    return {$: "Con", "head": {$: "Sonnet"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
   } else if (_t_0.$ === "Quick") {
     return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
   } else {
-    return {$: "Con", "head": {$: "Sonnet"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
+    return {$: "Con", "head": {$: "Hydrogen"}, "tail": {$: "Nil"}};
   }
 }
 
+function $members_of_target(_t_0) {
+  return {$: "Con", "head": $$primary_of(_t_0), "tail": $$backups_of(_t_0)};
+}
+
 function $intent_sure() {
-  return 45;
+  return 50;
 }
 
 function $quick_max_tokens() {
   return "40000";
+}
+
+function $inco_context_cap() {
+  return "45000";
 }
 
 function $checkpoint_prefix() {
@@ -242,6 +254,16 @@ function $hc_marker() {
 
 function $classifiers() {
   return {$: "Con", "head": "group/decide", "tail": {$: "Con", "head": "inco/deepseek-v4.1-flash:fast", "tail": {$: "Nil"}}};
+}
+
+function $is_inco(_m_0) {
+  if (_m_0.$ === "Deepseek") {
+    return true;
+  } else if (_m_0.$ === "Glm") {
+    return true;
+  } else {
+    return false;
+  }
 }
 
 function $ref_of(_m_0) {
@@ -257,6 +279,8 @@ function $ref_of(_m_0) {
     return "claude/claude-opus-5-5";
   } else if (_m_0.$ === "Fable") {
     return "claude/claude-fable-5-2";
+  } else if (_m_0.$ === "Neon") {
+    return "agy-tui/gemini-4-neon";
   } else if (_m_0.$ === "Luna") {
     return "codex/gpt-6-luna";
   } else {
@@ -264,9 +288,31 @@ function $ref_of(_m_0) {
   }
 }
 
+function $member_suffix(_t_0, _m_0) {
+  if (_t_0.$ === "Think") {
+    return ":high+xhigh+max";
+  } else if (_t_0.$ === "Build") {
+    if (_m_0.$ === "Neon") {
+      return ":xhigh";
+    } else {
+      return "";
+    }
+  } else if (_t_0.$ === "FrontendBuild") {
+    if (_m_0.$ === "Neon") {
+      return ":high";
+    } else {
+      return "";
+    }
+  } else {
+    return "";
+  }
+}
+
 function $group_id_of(_t_0) {
   if (_t_0.$ === "Write") {
     return "write";
+  } else if (_t_0.$ === "FrontendBuild") {
+    return "frontend-build";
   } else if (_t_0.$ === "Build") {
     return "build";
   } else if (_t_0.$ === "Think") {
@@ -275,24 +321,28 @@ function $group_id_of(_t_0) {
     return "review";
   } else if (_t_0.$ === "Search") {
     return "search";
+  } else if (_t_0.$ === "QuickBuild") {
+    return "quick-build";
   } else if (_t_0.$ === "Quick") {
     return "quick";
   } else {
-    return "quick-build";
+    return "mini";
   }
 }
 
 function $text_of(_i_0) {
   if (_i_0.$ === "Plan") {
-    return "Plan before any code is written: choose an approach or an architecture, write a plan or a spec, split a project into steps.";
+    return "Plan before coding (architecture, spec, state machine, steps), or deeply analyze a hard problem: elusive bug (race condition, subtle state/cache issue, fix still failing) or complex trade-off.";
+  } else if (_i_0.$ === "Frontend") {
+    return "Write or change frontend/UI code (pages, components, styles, CSS, HTML, React/Astro).";
   } else if (_i_0.$ === "BigCode") {
-    return "Write or change frontend or UI code (pages, components, styles, layouts, CSS, HTML, React or Astro views), or build a complex feature, multi-file refactor, new program, or production architecture/infra change.";
+    return "Build a complex feature, multi-file refactor, new program, or production architecture/infra, or start/resume a multi-step ticket or handoff.";
   } else if (_i_0.$ === "CodeReview") {
     return "Review or audit existing code, a diff, a pull request, or a branch for bugs, regressions, security issues, or code quality without rewriting it from scratch.";
   } else if (_i_0.$ === "Investigate") {
-    return "Find out why something fails or behaves wrongly, trace state or logs to debug a bug, design a state machine, or research a technical question that takes several steps to pin down.";
+    return "Routine debugging and investigation: inspect logs, errors, stack traces, config, or code paths to find why something fails, trace a flow, or research a routine technical question.";
   } else if (_i_0.$ === "SmallCode") {
-    return "Write or change code for a quick feature or a quick fix in known code, or run operational tasks (git commit, PR, merge, install or configure tools, edit dotfiles or config files, run scripts or shell actions).";
+    return "Write or change code for a small, self-contained quick fix in known code, or a single operational command (git commit, PR, merge, install/configure tools, edit dotfiles/config) - not starting or resuming a ticket, feature, or handoff.";
   } else {
     return "A question to answer or information to find, with no code to write and no changes to make: what something means, how code or a tool works, where something is, a status, a fact to look up.";
   }
@@ -301,6 +351,12 @@ function $text_of(_i_0) {
 function $same_intent(_a_0, _b_0) {
   if (_a_0.$ === "Plan") {
     if (_b_0.$ === "Plan") {
+      return true;
+    } else {
+      return false;
+    }
+  } else if (_a_0.$ === "Frontend") {
+    if (_b_0.$ === "Frontend") {
       return true;
     } else {
       return false;
@@ -347,8 +403,32 @@ function $intent_is(_said_0, _want_0) {
   }
 }
 
-function $short_non_hc(_under_40k_0, _has_hc_0) {
-  if (_under_40k_0) {
+function $is_under_40k(_s_0) {
+  if (_s_0.$ === "Under40k") {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+function $fits_context_flag(_inco_0, _s_0) {
+  if (_inco_0) {
+    if (_s_0.$ === "Over45k") {
+      return false;
+    } else {
+      return true;
+    }
+  } else {
+    return true;
+  }
+}
+
+function $fits_context(_m_0, _s_0) {
+  return $fits_context_flag($$is_inco(_m_0), _s_0);
+}
+
+function $short_non_hc_flag(_under_0, _has_hc_0) {
+  if (_under_0) {
     if (!_has_hc_0) {
       return true;
     } else {
@@ -357,6 +437,10 @@ function $short_non_hc(_under_40k_0, _has_hc_0) {
   } else {
     return false;
   }
+}
+
+function $short_non_hc(_s_0, _has_hc_0) {
+  return $short_non_hc_flag($$is_under_40k(_s_0), _has_hc_0);
 }
 
 function $rule_matches(_cond_0, _turn_0) {
@@ -372,21 +456,28 @@ function $rule_matches(_cond_0, _turn_0) {
     } else {
       return false;
     }
+  } else if (_cond_0.$ === "WhenHighEffort") {
+    if (_turn_0.$ === "User") {
+      const _high_effort_0 = _turn_0["high_effort"];
+      return _high_effort_0;
+    } else {
+      return false;
+    }
   } else if (_cond_0.$ === "WhenIntent") {
     const _want_0 = _cond_0["intent"];
     if (_turn_0.$ === "User") {
-      const _said_0 = _turn_0["said"];
-      return $intent_is(_said_0, _want_0);
+      const _said_1 = _turn_0["said"];
+      return $intent_is(_said_1, _want_0);
     } else {
       return false;
     }
   } else {
     const _want_1 = _cond_0["intent"];
     if (_turn_0.$ === "User") {
-      const _said_1 = _turn_0["said"];
-      const _under_40k_1 = _turn_0["under_40k"];
-      const _has_hc_1 = _turn_0["has_hc"];
-      return $Bool_and($$short_non_hc(_under_40k_1, _has_hc_1), $$intent_is(_said_1, _want_1));
+      const _said_2 = _turn_0["said"];
+      const _size_2 = _turn_0["size"];
+      const _has_hc_2 = _turn_0["has_hc"];
+      return $Bool_and($$short_non_hc(_size_2, _has_hc_2), $$intent_is(_said_2, _want_1));
     } else {
       return false;
     }
@@ -450,6 +541,54 @@ function $route(_r_0, _req_0) {
   }
 }
 
+function $choose_model(_fits_0, _m_0, _later_0) {
+  if (_fits_0) {
+    return _m_0;
+  } else {
+    return _later_0;
+  }
+}
+
+function $pick_fitting(_models_0, _s_0, _fallback_0) {
+  if (_models_0.$ === "Nil") {
+    return _fallback_0;
+  } else {
+    const _m_0 = _models_0["head"];
+    const _rest_0 = _models_0["tail"];
+    return $choose_model($$fits_context(_m_0, _s_0), _m_0, $$pick_fitting(_rest_0, _s_0, _fallback_0));
+  }
+}
+
+function $size_of_turn(_turn_0) {
+  if (_turn_0.$ === "User") {
+    const _size_0 = _turn_0["size"];
+    return _size_0;
+  } else {
+    return {$: "Over45k"};
+  }
+}
+
+function $size_of_request(_req_0) {
+  if (_req_0.$ === "Inside") {
+    const _size_0 = _req_0["size"];
+    return _size_0;
+  } else {
+    const _turn_0 = _req_0["turn"];
+    return $size_of_turn(_turn_0);
+  }
+}
+
+function $target_of_outcome(_o_0) {
+  const _t_0 = _o_0["target"];
+  return _t_0;
+}
+
+function $served_model(_r_0, _req_0) {
+  const _t_0 = $$target_of_outcome($$route(_r_0, _req_0));
+  const _s_0 = $$size_of_request(_req_0);
+  return $pick_fitting($$members_of_target(_t_0), _s_0, $$primary_of({$: "Write"}));
+}
+
 function $Bool_and(_a_0, _b_0) {
   if (!_a_0) {
     return false;
@@ -458,24 +597,41 @@ function $Bool_and(_a_0, _b_0) {
   }
 }
 
+const $$primary_of = $primary_of;
+const $$backups_of = $backups_of;
+const $$is_inco = $is_inco;
+const $$is_under_40k = $is_under_40k;
 const $$short_non_hc = $short_non_hc;
 const $$intent_is = $intent_is;
 const $$rule_matches = $rule_matches;
-const $$find = $find;export default {
+const $$find = $find;
+const $$fits_context = $fits_context;
+const $$pick_fitting = $pick_fitting;
+const $$route = $route;
+const $$target_of_outcome = $target_of_outcome;
+const $$size_of_request = $size_of_request;
+const $$members_of_target = $members_of_target;export default {
   "router": run_lib(() => run_loop($router()), 0),
-  "mini_members": run_lib(() => run_loop($mini_members()), 0),
   "primary_of": run_lib((a0) => run_loop($primary_of(a0)), 1),
   "backups_of": run_lib((a0) => run_loop($backups_of(a0)), 1),
+  "members_of_target": run_lib((a0) => run_loop($members_of_target(a0)), 1),
   "intent_sure": run_lib(() => run_loop($intent_sure()), 0),
   "quick_max_tokens": run_lib(() => str_out(run_loop($quick_max_tokens())), 0),
+  "inco_context_cap": run_lib(() => str_out(run_loop($inco_context_cap())), 0),
   "checkpoint_prefix": run_lib(() => str_out(run_loop($checkpoint_prefix())), 0),
   "hc_marker": run_lib(() => str_out(run_loop($hc_marker())), 0),
   "classifiers": run_lib(() => run_loop($classifiers()), 0),
+  "is_inco": run_lib((a0) => run_loop($is_inco(a0)), 1),
   "ref_of": run_lib((a0) => str_out(run_loop($ref_of(a0))), 1),
+  "member_suffix": run_lib((a0,a1) => str_out(run_loop($member_suffix(a0,a1))), 2),
   "group_id_of": run_lib((a0) => str_out(run_loop($group_id_of(a0))), 1),
   "text_of": run_lib((a0) => str_out(run_loop($text_of(a0))), 1),
   "same_intent": run_lib((a0,a1) => run_loop($same_intent(a0,a1)), 2),
   "intent_is": run_lib((a0,a1) => run_loop($intent_is(a0,a1)), 2),
+  "is_under_40k": run_lib((a0) => run_loop($is_under_40k(a0)), 1),
+  "fits_context_flag": run_lib((a0,a1) => run_loop($fits_context_flag(a0,a1)), 2),
+  "fits_context": run_lib((a0,a1) => run_loop($fits_context(a0,a1)), 2),
+  "short_non_hc_flag": run_lib((a0,a1) => run_loop($short_non_hc_flag(a0,a1)), 2),
   "short_non_hc": run_lib((a0,a1) => run_loop($short_non_hc(a0,a1)), 2),
   "rule_matches": run_lib((a0,a1) => run_loop($rule_matches(a0,a1)), 2),
   "choose": run_lib((a0,a1,a2) => run_loop($choose(a0,a1,a2)), 3),
@@ -483,4 +639,10 @@ const $$find = $find;export default {
   "unclaimed": run_lib((a0,a1,a2) => run_loop($unclaimed(a0,a1,a2)), 3),
   "settle": run_lib((a0,a1,a2,a3) => run_loop($settle(a0,a1,a2,a3)), 4),
   "route": run_lib((a0,a1) => run_loop($route(a0,a1)), 2),
+  "choose_model": run_lib((a0,a1,a2) => run_loop($choose_model(a0,a1,a2)), 3),
+  "pick_fitting": run_lib((a0,a1,a2) => run_loop($pick_fitting(a0,a1,a2)), 3),
+  "size_of_turn": run_lib((a0) => run_loop($size_of_turn(a0)), 1),
+  "size_of_request": run_lib((a0) => run_loop($size_of_request(a0)), 1),
+  "target_of_outcome": run_lib((a0) => run_loop($target_of_outcome(a0)), 1),
+  "served_model": run_lib((a0,a1) => run_loop($served_model(a0,a1)), 2),
 };

@@ -4,18 +4,20 @@
   "name": "router",
   "members": [
    "group/write",
+   "group/frontend-build",
    "group/build",
    "group/think",
    "group/review",
    "group/search",
+   "group/quick-build",
    "group/quick",
-   "group/quick-build"
+   "group/mini"
   ],
   "routing": "order",
   "affinity": "session",
   "rules": [
    {
-    "use": "group/quick",
+    "use": "group/mini",
     "useEffort": "low",
     "where": [
      {
@@ -26,29 +28,68 @@
     ]
    },
    {
-    "use": "group/quick",
+    "use": "group/mini",
     "useEffort": "low",
     "compact": true
    },
    {
     "use": "group/think",
-    "intent": "Plan before any code is written: choose an approach or an architecture, write a plan or a spec, split a project into steps."
+    "intent": "Plan before coding (architecture, spec, state machine, steps), or deeply analyze a hard problem: elusive bug (race condition, subtle state/cache issue, fix still failing) or complex trade-off."
+   },
+   {
+    "use": "group/frontend-build",
+    "intent": "Write or change frontend/UI code (pages, components, styles, CSS, HTML, React/Astro)."
    },
    {
     "use": "group/build",
-    "intent": "Write or change frontend or UI code (pages, components, styles, layouts, CSS, HTML, React or Astro views), or build a complex feature, multi-file refactor, new program, or production architecture/infra change."
+    "intent": "Build a complex feature, multi-file refactor, new program, or production architecture/infra, or start/resume a multi-step ticket or handoff."
    },
    {
     "use": "group/review",
     "intent": "Review or audit existing code, a diff, a pull request, or a branch for bugs, regressions, security issues, or code quality without rewriting it from scratch."
    },
    {
+    "use": "group/think",
+    "where": [
+     {
+      "field": "effort",
+      "op": "gte",
+      "value": "high"
+     }
+    ]
+   },
+   {
     "use": "group/search",
-    "intent": "Find out why something fails or behaves wrongly, trace state or logs to debug a bug, design a state machine, or research a technical question that takes several steps to pin down."
+    "intent": "Routine debugging and investigation: inspect logs, errors, stack traces, config, or code paths to find why something fails, trace a flow, or research a routine technical question.",
+    "where": [
+     {
+      "field": "tokens",
+      "op": "lt",
+      "value": "40000"
+     },
+     {
+      "field": "message",
+      "op": "excludes",
+      "value": "<hc"
+     }
+    ]
    },
    {
     "use": "group/quick-build",
-    "intent": "Write or change code for a quick feature or a quick fix in known code, or run operational tasks (git commit, PR, merge, install or configure tools, edit dotfiles or config files, run scripts or shell actions)."
+    "useEffort": "low",
+    "intent": "Write or change code for a small, self-contained quick fix in known code, or a single operational command (git commit, PR, merge, install/configure tools, edit dotfiles/config) - not starting or resuming a ticket, feature, or handoff.",
+    "where": [
+     {
+      "field": "tokens",
+      "op": "lt",
+      "value": "40000"
+     },
+     {
+      "field": "message",
+      "op": "excludes",
+      "value": "<hc"
+     }
+    ]
    },
    {
     "use": "group/quick",
@@ -72,7 +113,7 @@
   "classifierMore": [
    "inco/deepseek-v4.1-flash:fast"
   ],
-  "intentSure": 0.45,
+  "intentSure": 0.5,
   "effort": "auto"
  },
  {
@@ -80,8 +121,18 @@
   "name": "write",
   "members": [
    "codex/gpt-6.2-sol",
-   "inco/glm-5.3-flash:fast",
-   "claude/claude-opus-5-5"
+   "claude/claude-opus-5-5",
+   "agy-tui/gemini-4-neon"
+  ],
+  "routing": "order"
+ },
+ {
+  "id": "frontend-build",
+  "name": "frontend-build",
+  "members": [
+   "claude/claude-opus-5-5",
+   "agy-tui/gemini-4-neon:high",
+   "codex/gpt-6.2-sol"
   ],
   "routing": "order"
  },
@@ -89,9 +140,9 @@
   "id": "build",
   "name": "build",
   "members": [
-   "claude/claude-opus-5-5",
+   "agy-tui/gemini-4-neon:xhigh",
    "codex/gpt-6.2-sol",
-   "claude/claude-fable-5-2"
+   "claude/claude-opus-5-5"
   ],
   "routing": "order"
  },
@@ -99,9 +150,9 @@
   "id": "think",
   "name": "think",
   "members": [
-   "claude/claude-fable-5-2",
-   "claude/claude-opus-5-5",
-   "codex/gpt-6.2-sol"
+   "claude/claude-fable-5-2:high+xhigh+max",
+   "claude/claude-opus-5-5:high+xhigh+max",
+   "codex/gpt-6.2-sol:high+xhigh+max"
   ],
   "routing": "order"
  },
@@ -111,7 +162,7 @@
   "members": [
    "codex/gpt-6.2-sol",
    "claude/claude-opus-5-5",
-   "inco/glm-5.3-flash:fast"
+   "agy-tui/gemini-4-neon"
   ],
   "routing": "order"
  },
@@ -126,22 +177,22 @@
   "routing": "order"
  },
  {
-  "id": "quick",
-  "name": "quick",
-  "members": [
-   "inco/deepseek-v4.1-flash:fast",
-   "inco/glm-5.3-flash:fast",
-   "codex/gpt-6.2-sol"
-  ],
-  "routing": "order"
- },
- {
   "id": "quick-build",
   "name": "quick-build",
   "members": [
    "inco/glm-5.3-flash:fast",
    "claude/claude-sonnet-5-5",
    "claude/claude-opus-5-5"
+  ],
+  "routing": "order"
+ },
+ {
+  "id": "quick",
+  "name": "quick",
+  "members": [
+   "inco/deepseek-v4.1-flash:fast",
+   "inco/glm-5.3-flash:fast",
+   "codex/gpt-6.2-sol"
   ],
   "routing": "order"
  },

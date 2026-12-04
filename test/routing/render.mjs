@@ -18,6 +18,9 @@ const renderRule = (rule) => {
     case "WhenCompact":
       out.compact = true;
       break;
+    case "WhenHighEffort":
+      out.where = [{ field: "effort", op: "gte", value: "high" }];
+      break;
     case "WhenIntent":
       out.intent = policy.text_of(rule.cond.intent);
       break;
@@ -56,16 +59,9 @@ const targetGroups = targets.map((t) => {
   return {
     id,
     name: id,
-    members: [policy.primary_of(t), ...list(policy.backups_of(t))].map(policy.ref_of),
+    members: list(policy.members_of_target(t)).map((m) => `${policy.ref_of(m)}${policy.member_suffix(t, m)}`),
     routing: "order",
   };
 });
 
-const miniGroup = {
-  id: "mini",
-  name: "mini",
-  members: list(policy.mini_members()).map(policy.ref_of),
-  routing: "order",
-};
-
-process.stdout.write(JSON.stringify([routerGroup, ...targetGroups, miniGroup], null, 1) + "\n");
+process.stdout.write(JSON.stringify([routerGroup, ...targetGroups], null, 1) + "\n");

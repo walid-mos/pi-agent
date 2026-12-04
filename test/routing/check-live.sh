@@ -1,12 +1,14 @@
 #!/bin/sh
-# Compare the router and its model groups with router.json, then replay Pi's turns logged since
-# providers.json last changed through the proven route(): a mismatch means Magpie does not behave as policy.bend
-# models it.
+# Compare the gateway's router groups and Inco context cap with policy.bend, then replay Pi's turns logged since
+# providers.json last changed through the proven served_model(): a mismatch means Magpie does not behave as
+# policy.bend models it.
 set -eu
 cd "$(dirname "$0")"
 
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+
+want_inco_cap=$(node --input-type=module -e 'import policy from "./policy.mjs"; console.log(policy.inco_context_cap());')
 
 timeout 60 ssh -o BatchMode=yes magpie 'python3 -I -c "
 import json, sys
@@ -29,6 +31,22 @@ if (live !== want) {
 console.log("Router groups on the gateway match router.json");
 EOF
 
+for model in inco/glm-5.3-flash:fast inco/deepseek-v4.1-flash:fast; do
+  live_raw=$(timeout 30 ssh -o BatchMode=yes magpie "su - magpie -c '/home/magpie/.local/bin/magpie model context $model'" | awk 'NR==1 { print $1 }')
+  live_cap=$(node -e '
+    const s = process.argv[1].toLowerCase();
+    const m = /^(\d+(?:\.\d+)?)([km])?$/.exec(s);
+    if (!m) { console.log(s); process.exit(0); }
+    const mult = m[2] === "m" ? 1e6 : m[2] === "k" ? 1e3 : 1;
+    console.log(Math.round(Number(m[1]) * mult));
+  ' "$live_raw")
+  if [ "$live_cap" != "$want_inco_cap" ]; then
+    echo "$model context cap on gateway is $live_raw ($live_cap), expected $want_inco_cap" >&2
+    exit 1
+  fi
+done
+echo "Inco context cap on the gateway matches policy.bend ($want_inco_cap)"
+
 timeout 180 ssh -o BatchMode=yes magpie 'python3 -I -c "
 import datetime, glob, gzip, json, os
 root = \"/home/magpie/.config/magpie\"
@@ -48,7 +66,7 @@ for p in sorted(glob.glob(root + \"/routing/*.jsonl*\")):
             u = (d.get(\"usage\") or [{}])[0]
             print(json.dumps({\"time\": d.get(\"time\"), \"session\": d.get(\"session\"), \"turn\": r.get(\"turn\"),
                 \"use\": r.get(\"use\"), \"when\": r.get(\"when\"), \"tokens\": r.get(\"tokens\"), \"compact\": r.get(\"compact\"),
-                \"classified\": r.get(\"classified\"), \"tries\": len(d.get(\"tries\") or []),
+                \"effort\": d.get(\"effort\"), \"classified\": r.get(\"classified\"), \"tries\": len(d.get(\"tries\") or []),
                 \"model\": \"%s/%s\" % (u.get(\"provider\"), u.get(\"model\"))}))
 print(json.dumps({\"since\": since_iso}))
 "' > "$scratch/turns.jsonl"
