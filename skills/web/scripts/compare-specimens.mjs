@@ -1,0 +1,444 @@
+import { readFileSync, realpathSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// Sub-pixel rounding noise; smaller geometry differences are not reported.
+const GEOMETRY_TOLERANCE_PX = 2
+// OKLab deltaE at or below which two colours read as the same (CSS Color 4 JND).
+const COLOR_MATCH_DELTA_E = 0.02
+// Cap on unmatched-component listings so reports stay readable.
+const ONLY_LIST_LIMIT = 20
+// Fixed role order keeps diff output deterministic across runs.
+const ROLE_ORDER = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'button', 'link', 'input', 'select', 'textarea', 'region']
+
+// sRGB to OKLab conversion constants (Bjorn Ottosson / CSS Color 4).
+const CHANNEL_MAX = 255
+const CHANNEL_COUNT = 3
+const CHANNEL_COUNT_WITH_ALPHA = 4
+const DEGREES_PER_HALF_TURN = 180
+const SRGB_TRANSFER = { linearLimit: 0.04045, linearSlope: 12.92, offset: 0.055, scale: 1.055, gamma: 2.4 }
+const LINEAR_SRGB_TO_LMS = {
+    long: { red: 0.4122214708, green: 0.5363325363, blue: 0.0514459929 },
+    medium: { red: 0.2119034982, green: 0.6806995451, blue: 0.1073969566 },
+    short: { red: 0.0883024619, green: 0.2817188376, blue: 0.6299787005 },
+}
+const LMS_TO_OKLAB = {
+    lightness: { long: 0.2104542553, medium: 0.793617785, short: -0.0040720468 },
+    greenRed: { long: 1.9779984951, medium: -2.428592205, short: 0.4505937099 },
+    blueYellow: { long: 0.0259040371, medium: 0.7827717662, short: -0.808675766 },
+}
+const OKLAB_BLACK = { lightness: 0, greenRed: 0, blueYellow: 0 }
+const OKLAB_WHITE = { lightness: 1, greenRed: 0, blueYellow: 0 }
+const COLOR_TOKEN = /(?:rgba?|oklab|oklch|color)\([^)]*\)|\btransparent\b/g
+const COLOR_FUNCTION = /^(?<name>[a-z]+)\((?<body>[^)]*)\)$/
+
+/**
+ * Self-contained DOM extractor for browser evaluation (e.g. e2e run_code page.evaluate).
+ * Every constant and helper stays inside the function body so serialization across the browser boundary works.
+ */
+export function extractSpecimen(scope) {
+    const TEXT_CHARS = 2500 // Bound body text snapshot size.
+    const SNIPPET = 80 // Bound per-component label text.
+    const HASH_SEED = 5381 // djb2 seed for normalized style signature.
+    const HASH_SHIFT = 5 // djb2 shift factor.
+    const HEX_BASE = 16 // Signature output radix.
+    const SIGNATURE_CHARS = 8 // Fixed-width hex signature.
+    const OPTIONS_LIMIT = 30 // Cap extracted <select> options.
+    const DEFAULT_ROLE_CAP = 20 // Fallback cap per role.
+    const caps = { heading: 20, button: 30, link: 30, input: 30, select: 10, textarea: 5, region: 60 }
+    const styleKeys = [
+        'color', 'backgroundColor', 'fontSize', 'fontWeight', 'fontFamily',
+        'borderRadius', 'borderWidth', 'borderStyle', 'padding', 'boxShadow',
+        'textTransform', 'letterSpacing',
+    ]
+    const roleSelectors = [
+        { role: 'button', selector: 'button, input[type="submit"], input[type="button"], input[type="reset"]' },
+        { role: 'link', selector: 'a[href]' },
+        {
+            role: 'input',
+            selector: 'input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"], input[type="url"], input[type="tel"], input[type="date"], input[type="time"]',
+        },
+        { role: 'select', selector: 'select' },
+        { role: 'textarea', selector: 'textarea' },
+        { role: 'region', selector: 'main, section, article, header, footer, nav, aside, form' },
+    ]
+
+    const scopeMatches = scope ? [...document.querySelectorAll(scope)] : [document.body]
+    if (scopeMatches.length !== 1 || !(scopeMatches[0] instanceof HTMLElement)) {
+        throw new Error(`Specimen scope must match exactly one HTML element (matched ${scopeMatches.length}): ${scope}`)
+    }
+    const [root] = scopeMatches
+
+    const scopedCandidates = (selector) => {
+        const elements = [...root.querySelectorAll(selector)]
+        if (scope && root.matches(selector)) elements.unshift(root)
+        return elements
+    }
+    const isVisible = (element) => {
+        const style = window.getComputedStyle(element)
+        if (style.display === 'none' || style.visibility === 'hidden') return false
+        const rect = element.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0
+    }
+    const clip = (raw) => {
+        const text = raw.replace(/\s+/g, ' ').trim()
+        return text.length > SNIPPET ? `${text.slice(0, SNIPPET - 1)}…` : text
+    }
+    const normalize = (property, rawStyle) => {
+        if (rawStyle === 'rgba(0, 0, 0, 0)') return 'transparent'
+        if (property === 'fontFamily') {
+            return (
+                rawStyle.split(',')[0]?.replaceAll('"', '').replaceAll("'", '').trim().toLowerCase()
+                    .replace(/ variable$/, '') ?? ''
+            )
+        }
+        return rawStyle
+    }
+    const signatureOf = (styles) => {
+        const canonical = styleKeys.map((key) => `${key}:${styles[key] ?? ''}`).join('|')
+        let hash = HASH_SEED
+        for (let i = 0; i < canonical.length; i += 1) {
+            hash = ((hash << HASH_SHIFT) + hash + canonical.charCodeAt(i)) >>> 0
+        }
+        return hash.toString(HEX_BASE).padStart(SIGNATURE_CHARS, '0')
+    }
+    const attributesOf = (element, role) => {
+        const attributes = {}
+        for (const name of ['type', 'accept', 'placeholder', 'pattern', 'min', 'max']) {
+            const value = element.getAttribute(name)
+            if (value !== null && value !== '') attributes[name] = value
+        }
+        for (const name of ['required', 'disabled', 'multiple', 'readonly']) {
+            if (element.hasAttribute(name)) attributes[name] = 'true'
+        }
+        if (role === 'select') {
+            const options = [...element.querySelectorAll('option')].map((o) => clip(o.textContent || '')).filter(Boolean)
+            if (options.length) attributes.options = options.slice(0, OPTIONS_LIMIT).join(' | ')
+        }
+        if (element instanceof HTMLInputElement && element.type !== 'password' && element.value) {
+            attributes.value = clip(element.value)
+        }
+        return attributes
+    }
+    const cssName = (property) => property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+    const describe = (element, role) => {
+        const computed = window.getComputedStyle(element)
+        const styles = {}
+        for (const key of styleKeys) styles[key] = normalize(key, computed.getPropertyValue(cssName(key)))
+        const rect = element.getBoundingClientRect()
+        return {
+            role,
+            text: clip(
+                element instanceof HTMLInputElement
+                    ? element.placeholder || (element.type === 'password' ? '' : element.value)
+                    : element.textContent || '',
+            ),
+            attributes: attributesOf(element, role),
+            rect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
+            styles,
+            signature: signatureOf(styles),
+        }
+    }
+
+    const components = []
+    for (const heading of scopedCandidates('h1,h2,h3,h4,h5,h6').filter(isVisible).slice(0, caps.heading)) {
+        components.push(describe(heading, heading.tagName.toLowerCase()))
+    }
+    for (const { role, selector } of roleSelectors) {
+        for (const element of scopedCandidates(selector).filter(isVisible).slice(0, caps[role] ?? DEFAULT_ROLE_CAP)) {
+            components.push(describe(element, role))
+        }
+    }
+
+    const bodyText = (root.innerText || '').replace(/\s+/g, ' ').trim()
+    return {
+        url: location.href,
+        title: document.title,
+        lang: document.documentElement.lang || '',
+        scope: scope ?? null,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        text: bodyText.slice(0, TEXT_CHARS),
+        counts: {
+            images: root.querySelectorAll('img').length,
+            tables: root.querySelectorAll('table').length,
+            forms: root.querySelectorAll('form').length,
+            lists: root.querySelectorAll('ul,ol').length,
+        },
+        components,
+    }
+}
+
+function linearize(channel) {
+    const { linearLimit, linearSlope, offset, scale, gamma } = SRGB_TRANSFER
+    return channel <= linearLimit ? channel / linearSlope : ((channel + offset) / scale) ** gamma
+}
+
+function srgbToOklab([red, green, blue]) {
+    const rgb = { red: linearize(red), green: linearize(green), blue: linearize(blue) }
+    const lms = {
+        long: LINEAR_SRGB_TO_LMS.long.red * rgb.red + LINEAR_SRGB_TO_LMS.long.green * rgb.green + LINEAR_SRGB_TO_LMS.long.blue * rgb.blue,
+        medium: LINEAR_SRGB_TO_LMS.medium.red * rgb.red + LINEAR_SRGB_TO_LMS.medium.green * rgb.green + LINEAR_SRGB_TO_LMS.medium.blue * rgb.blue,
+        short: LINEAR_SRGB_TO_LMS.short.red * rgb.red + LINEAR_SRGB_TO_LMS.short.green * rgb.green + LINEAR_SRGB_TO_LMS.short.blue * rgb.blue,
+    }
+    const c = { long: Math.cbrt(lms.long), medium: Math.cbrt(lms.medium), short: Math.cbrt(lms.short) }
+    return {
+        lightness: LMS_TO_OKLAB.lightness.long * c.long + LMS_TO_OKLAB.lightness.medium * c.medium + LMS_TO_OKLAB.lightness.short * c.short,
+        greenRed: LMS_TO_OKLAB.greenRed.long * c.long + LMS_TO_OKLAB.greenRed.medium * c.medium + LMS_TO_OKLAB.greenRed.short * c.short,
+        blueYellow: LMS_TO_OKLAB.blueYellow.long * c.long + LMS_TO_OKLAB.blueYellow.medium * c.medium + LMS_TO_OKLAB.blueYellow.short * c.short,
+    }
+}
+
+function oklchToOklab([lightness, chroma, hue]) {
+    const radians = (hue * Math.PI) / DEGREES_PER_HALF_TURN
+    return { lightness, greenRed: chroma * Math.cos(radians), blueYellow: chroma * Math.sin(radians) }
+}
+
+function fromChannels(parts, channelMax, toOklab) {
+    const numbers = parts.map((part) => (part === 'none' ? 0 : Number(part)))
+    if (numbers.length < CHANNEL_COUNT || numbers.length > CHANNEL_COUNT_WITH_ALPHA || !numbers.every(Number.isFinite)) {
+        return undefined
+    }
+    const [first = 0, second = 0, third = 0, alpha = 1] = numbers
+    return { oklab: toOklab([first / channelMax, second / channelMax, third / channelMax]), alpha }
+}
+
+const COLOR_PARSERS = {
+    rgb: (parts) => fromChannels(parts, CHANNEL_MAX, srgbToOklab),
+    rgba: (parts) => fromChannels(parts, CHANNEL_MAX, srgbToOklab),
+    color: ([space, ...parts]) => (space === 'srgb' ? fromChannels(parts, 1, srgbToOklab) : undefined),
+    oklab: (parts) => fromChannels(parts, 1, ([lightness, greenRed, blueYellow]) => ({ lightness, greenRed, blueYellow })),
+    oklch: (parts) => fromChannels(parts, 1, oklchToOklab),
+}
+
+function parseColor(token) {
+    if (token === 'transparent') return { oklab: OKLAB_BLACK, alpha: 0 }
+    const groups = COLOR_FUNCTION.exec(token)?.groups
+    const parser = COLOR_PARSERS[groups?.name ?? '']
+    return parser?.((groups?.body ?? '').split(/[\s,/]+/).filter(Boolean))
+}
+
+function blendOver({ oklab, alpha }, backdrop) {
+    return {
+        lightness: backdrop.lightness + (oklab.lightness - backdrop.lightness) * alpha,
+        greenRed: backdrop.greenRed + (oklab.greenRed - backdrop.greenRed) * alpha,
+        blueYellow: backdrop.blueYellow + (oklab.blueYellow - backdrop.blueYellow) * alpha,
+    }
+}
+
+function colorDeltaE(first, second) {
+    return Math.max(
+        ...[OKLAB_BLACK, OKLAB_WHITE].map((backdrop) => {
+            const one = blendOver(first, backdrop)
+            const other = blendOver(second, backdrop)
+            return Math.hypot(one.lightness - other.lightness, one.greenRed - other.greenRed, one.blueYellow - other.blueYellow)
+        }),
+    )
+}
+
+function compareColors(implementation, baseline) {
+    const implTokens = implementation.match(COLOR_TOKEN) ?? []
+    const baseTokens = baseline.match(COLOR_TOKEN) ?? []
+    if (!implTokens.length || implTokens.length !== baseTokens.length) return undefined
+    const distances = implTokens.map((token, index) => {
+        const first = parseColor(token)
+        const second = parseColor(baseTokens[index] ?? '')
+        return first && second ? colorDeltaE(first, second) : Number.NaN
+    })
+    if (!distances.every(Number.isFinite)) return undefined
+    let index = 0
+    const recolored = implementation.replace(COLOR_TOKEN, () => baseTokens[index++] ?? '')
+    return { deltaE: Math.max(...distances), recolored }
+}
+
+function byRole(components) {
+    const grouped = new Map()
+    for (const component of components) {
+        const list = grouped.get(component.role) ?? []
+        list.push(component)
+        grouped.set(component.role, list)
+    }
+    return grouped
+}
+
+function deltaFor(implementation, baseline) {
+    const styleDeltas = []
+    for (const property of Object.keys(implementation.styles)) {
+        const implValue = implementation.styles[property] ?? ''
+        const baseValue = baseline.styles[property] ?? ''
+        if (implValue === baseValue) continue
+        const color = compareColors(implValue, baseValue)
+        if (color && color.deltaE <= COLOR_MATCH_DELTA_E && color.recolored === baseValue) continue
+        styleDeltas.push({
+            property,
+            implementation: implValue,
+            baseline: baseValue,
+            ...(color ? { deltaE: Number(color.deltaE.toFixed(4)) } : {}),
+        })
+    }
+    const widthDelta = Math.abs(implementation.rect.width - baseline.rect.width)
+    const heightDelta = Math.abs(implementation.rect.height - baseline.rect.height)
+    const xDelta = Math.abs(implementation.rect.x - baseline.rect.x)
+    const yDelta = Math.abs(implementation.rect.y - baseline.rect.y)
+    const implAttrs = JSON.stringify(implementation.attributes)
+    const baseAttrs = JSON.stringify(baseline.attributes)
+    return {
+        role: implementation.role,
+        implementationText: implementation.text,
+        baselineText: baseline.text,
+        styleDeltas,
+        ...(widthDelta >= GEOMETRY_TOLERANCE_PX || heightDelta >= GEOMETRY_TOLERANCE_PX
+            ? { sizeDelta: { implementation: `${implementation.rect.width}x${implementation.rect.height}`, baseline: `${baseline.rect.width}x${baseline.rect.height}` } }
+            : {}),
+        ...(xDelta >= GEOMETRY_TOLERANCE_PX || yDelta >= GEOMETRY_TOLERANCE_PX
+            ? { positionDelta: { implementation: `${implementation.rect.x},${implementation.rect.y}`, baseline: `${baseline.rect.x},${baseline.rect.y}` } }
+            : {}),
+        ...(implAttrs !== baseAttrs ? { attributesDelta: { implementation: implAttrs, baseline: baseAttrs } } : {}),
+    }
+}
+
+function pairRole(implementation, baseline) {
+    const unmatched = [...baseline]
+    const pairs = []
+    const onlyImpl = []
+    let identical = 0
+    for (const implComponent of implementation) {
+        const byText = unmatched.findIndex((component) => component.text === implComponent.text)
+        const [baseComponent] = unmatched.splice(byText >= 0 ? byText : 0, 1)
+        if (!baseComponent) {
+            onlyImpl.push(implComponent)
+            continue
+        }
+        const delta = deltaFor(implComponent, baseComponent)
+        if (
+            !delta.styleDeltas.length &&
+            implComponent.text === baseComponent.text &&
+            !delta.sizeDelta &&
+            !delta.positionDelta &&
+            !delta.attributesDelta
+        ) {
+            identical += 1
+            continue
+        }
+        pairs.push(delta)
+    }
+    return { identical, pairs, onlyImpl, onlyBase: unmatched }
+}
+
+export function diffSpecimens(implementation, baseline) {
+    const implRoles = byRole(implementation.components)
+    const baseRoles = byRole(baseline.components)
+    const pairs = []
+    const onlyImplementation = []
+    const onlyBaseline = []
+    let identicalSignatures = 0
+    for (const role of ROLE_ORDER) {
+        const outcome = pairRole(implRoles.get(role) ?? [], baseRoles.get(role) ?? [])
+        identicalSignatures += outcome.identical
+        pairs.push(...outcome.pairs)
+        onlyImplementation.push(...outcome.onlyImpl)
+        onlyBaseline.push(...outcome.onlyBase)
+    }
+    return {
+        implementationUrl: implementation.url,
+        baselineUrl: baseline.url,
+        identicalSignatures,
+        pairs,
+        onlyImplementation,
+        onlyBaseline,
+    }
+}
+
+function describePair(pair) {
+    const label = `${pair.role} "${pair.implementationText || pair.baselineText}"`
+    const parts = pair.styleDeltas.map((delta) => {
+        const colorNote = delta.deltaE !== undefined ? ` (OKLab dE=${delta.deltaE})` : ''
+        return `${delta.property}: ${delta.implementation} -> ${delta.baseline}${colorNote}`
+    })
+    if (pair.sizeDelta) parts.push(`size: ${pair.sizeDelta.implementation} -> ${pair.sizeDelta.baseline}`)
+    if (pair.positionDelta) parts.push(`position: ${pair.positionDelta.implementation} -> ${pair.positionDelta.baseline}`)
+    if (pair.attributesDelta) parts.push(`attributes: ${pair.attributesDelta.implementation} -> ${pair.attributesDelta.baseline}`)
+    if (pair.implementationText !== pair.baselineText) parts.push(`text: "${pair.implementationText}" -> "${pair.baselineText}"`)
+    return `- ${label}: ${parts.join('; ')}`
+}
+
+function readSpecimen(path) {
+    const file = realpathSync(resolve(path))
+    const data = JSON.parse(readFileSync(file, 'utf8'))
+    if (!data || typeof data.url !== 'string' || !Array.isArray(data.components)) {
+        throw new Error(`${path}: expected specimen JSON produced by extractSpecimen`)
+    }
+    return { file, data }
+}
+
+function baseLocale(lang) {
+    return (lang || '').trim().toLowerCase().split('-')[0]
+}
+
+function runCli(args) {
+    if (args.length === 1 && args[0] === '--extractor') {
+        process.stdout.write(`${extractSpecimen.toString()}\n`)
+        return 0
+    }
+    if (args.length !== 2) {
+        console.error('Usage: node compare-specimens.mjs <implementation.json> <baseline.json>\n       node compare-specimens.mjs --extractor')
+        return 2
+    }
+    const impl = readSpecimen(args[0])
+    const base = readSpecimen(args[1])
+    if (impl.file === base.file) {
+        throw new Error('Specimen files must differ: comparing a capture to itself cannot prove parity')
+    }
+    if (impl.data.url === base.data.url) {
+        throw new Error(`Both specimens came from ${impl.data.url}; capture distinct implementation and baseline URLs`)
+    }
+    if (!impl.data.components.length || !base.data.components.length) {
+        throw new Error('Zero extracted components prove nothing; check the scope selector and readiness before recapturing')
+    }
+
+    const preconditions = []
+    if (impl.data.viewport && base.data.viewport) {
+        if (impl.data.viewport.width !== base.data.viewport.width || impl.data.viewport.height !== base.data.viewport.height) {
+            preconditions.push(
+                `Viewport mismatch: implementation ${impl.data.viewport.width}x${impl.data.viewport.height} vs baseline ${base.data.viewport.width}x${base.data.viewport.height}`,
+            )
+        }
+    }
+    const implLang = baseLocale(impl.data.lang)
+    const baseLang = baseLocale(base.data.lang)
+    if (implLang && baseLang && implLang !== baseLang) {
+        preconditions.push(`Locale mismatch: implementation "${impl.data.lang}" vs baseline "${base.data.lang}"`)
+    }
+
+    const diff = diffSpecimens(impl.data, base.data)
+    const hasDiff = preconditions.length > 0 || diff.pairs.length > 0 || diff.onlyImplementation.length > 0 || diff.onlyBaseline.length > 0
+    const status = hasDiff ? 'DIFF' : 'MATCH'
+    const lines = [
+        `${status}: ${diff.identicalSignatures} identical | ${diff.pairs.length} differing | ${diff.onlyImplementation.length} only on implementation | ${diff.onlyBaseline.length} only on baseline`,
+        `Implementation: ${diff.implementationUrl}`,
+        `Baseline: ${diff.baselineUrl}`,
+    ]
+    for (const issue of preconditions) lines.push(`Precondition failed: ${issue}`)
+    if (diff.pairs.length) {
+        lines.push('Differing pairs:')
+        for (const pair of diff.pairs) lines.push(describePair(pair))
+    }
+    if (diff.onlyImplementation.length) {
+        lines.push('Only on implementation:')
+        for (const c of diff.onlyImplementation.slice(0, ONLY_LIST_LIMIT)) lines.push(`- ${c.role} "${c.text}"`)
+    }
+    if (diff.onlyBaseline.length) {
+        lines.push('Only on baseline:')
+        for (const c of diff.onlyBaseline.slice(0, ONLY_LIST_LIMIT)) lines.push(`- ${c.role} "${c.text}"`)
+    }
+    console.log(lines.join('\n'))
+    return hasDiff ? 1 : 0
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+    try {
+        process.exitCode = runCli(process.argv.slice(2))
+    } catch (error) {
+        console.error(`Specimen compare failed: ${error.message}`)
+        process.exitCode = 1
+    }
+}

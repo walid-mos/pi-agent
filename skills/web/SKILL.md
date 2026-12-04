@@ -127,6 +127,21 @@ it in a visible window, which takes their focus, so only after their yes.
 
 A one-time code of the agent's own item never needs the user: type `<name>.totp`.
 
+## Comparing two rendered states
+
+Capture both sides through `e2e` (never launch a second browser) and compare the outputs with the bundled Node scripts
+in `scripts/`:
+
+- **Styles, geometry, text and structure (default)**: run `scripts/compare-specimens.mjs` (`node <this skill's directory>/scripts/compare-specimens.mjs <impl.json> <baseline.json>`).
+  Extract each side's specimen in the open `e2e` session via `run_code` by evaluating the exported `extractSpecimen(scope)`
+  function from `scripts/compare-specimens.mjs` (or printing it with `--extractor`) with the same `scope` selector on
+  both sides, then write each JSON file. The diff pairs components by role and text, checks OKLab colour distance,
+  geometry (`>= 2 px`), attributes, locale and viewport, and lists unmatched components.
+- **Exact raster equality (only when explicitly requested)**: run `scripts/compare-pixels.mjs`
+  (`node <this skill's directory>/scripts/compare-pixels.mjs <impl.png> <baseline.png> [--out <diff.png>]`) on PNGs
+  captured by `e2e` at the same viewport and region. Zero changed RGBA pixels exits 0; any difference prints the
+  changed region and writes a red overlay when `--out` is passed.
+
 ## The e2e command and repositories
 
 - The e2e tooling is pinned in `~/.config/pi/pi-vendor/packages/web-tools`, and `e2e` on the PATH is that install:
