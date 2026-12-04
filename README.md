@@ -22,10 +22,10 @@ that fails or times out, so that command must not depend on the network.
 
 Edit the router policy in `test/routing/policy.bend` and its contract in `test/routing/laws.bend`. From that directory,
 regenerate `policy.mjs` with `bend policy.bend -o policy.mjs` and `router.json` with `node render.mjs > router.json`.
-Run `sh check-policy.sh` to verify the laws and generated files. `sh apply.sh` backs up the gateway configuration
-and replaces the router, its per-model groups and `mini` in place. Each group tries its primary and then the backups
-from `policy.bend` in order. `sh check-live.sh` checks for drift and compares logged Pi turns with the decisions predicted
-by the policy. The replay uses the classifier's logged answers as input.
+Run `sh check-policy.sh` to verify the laws and generated files. `sh apply.sh` backs up the gateway configuration,
+replaces the managed groups in place and applies the provider context caps declared in `policy.bend`. `sh check-live.sh`
+checks for drift against the groups and context caps and compares logged Pi turns with the decisions predicted by the
+policy. The replay uses the classifier's logged answers as input. The `magpie` skill holds the rules for routing changes.
 The runtime Bend generates into `policy.mjs` carries the license in `proofs/checkpoint/bend-license.txt`.
 
 ## Compaction
