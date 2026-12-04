@@ -336,28 +336,3 @@ export function contextGauge(context: ContextUsage | undefined, theme: Theme, ce
 	const size = `${context.tokens === null ? "?" : formatTokens(context.tokens)}/${formatTokens(context.contextWindow)}`;
 	return `${paint("ctx", palette.dim)} ${heatBar(paint, palette, share, cells)} ${paint(percent, context.percent === null ? palette.dim : heat(palette, share), true)} ${paint(size, palette.dim)}`;
 }
-
-const COMET_CELLS = 8;
-const COMET_TRAIL = [1, 0.55, 0.3, 0.12];
-
-/**
- * Frames of the working loader: a comet sweeping back and forth along a rail, its tail fading into the rail's color.
- * Built from the theme of the moment, so rebuild them when a run starts.
- */
-export function cometFrames(theme: Theme): string[] {
-	const palette = paletteOf(theme);
-	const positions = [...Array(COMET_CELLS).keys(), ...[...Array(COMET_CELLS - 2).keys()].map((index) => COMET_CELLS - 2 - index)];
-	return positions.map((head, step) => {
-		const forward = step < COMET_CELLS;
-		let frame = "";
-		for (let cell = 0; cell < COMET_CELLS; cell++) {
-			const behind = forward ? head - cell : cell - head;
-			const strength = behind >= 0 && behind < COMET_TRAIL.length ? COMET_TRAIL[behind] : 0;
-			frame +=
-				strength > 0
-					? theme.style(GLYPHS.barFull, { fg: mixColors(palette.rail, palette.accent, strength), bold: behind === 0 })
-					: theme.style(GLYPHS.barEmpty, { fg: palette.rail });
-		}
-		return frame;
-	});
-}

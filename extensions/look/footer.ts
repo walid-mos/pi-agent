@@ -1,5 +1,5 @@
 /**
- * The footer: replaces Pi's footer with look's and gives the working loader a comet that sweeps its rail.
+ * The footer: replaces Pi's footer with look's and sets the working status the input box shows in its top edge.
  *
  * What it reads: the repository (name, branch, divergence from upstream, staged / modified / untracked / conflicted
  * files, stash, size of the uncommitted diff, last commit), the generation speed (live while a response streams, then
@@ -20,7 +20,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 
 import { readRepo } from "./git.ts";
 import { type Quota, type Route, readQuotas, readRoute } from "./magpie.ts";
-import { cometFrames, type FooterModel, type GitView, renderFooter, type Totals } from "./footer-render.ts";
+import { type FooterModel, type GitView, renderFooter, type Totals } from "./footer-render.ts";
 import { addDelta, finalRate, type Generation, liveRate, startGeneration, timeToFirstToken } from "./throughput.ts";
 import { WORKING_WORDS } from "./words.ts";
 
@@ -227,7 +227,8 @@ export function footer(pi: ExtensionAPI): FooterState {
 		const before = activity;
 		activity = nextActivity(activity, event, Date.now());
 		if (before.kind === "idle" && activity.kind === "busy") {
-			if (ctx) ctx.ui.setWorkingIndicator({ frames: cometFrames(ctx.ui.theme), intervalMs: 70 });
+			// The input box draws a light along its edge instead (`editor.ts`), so Pi's spinner is hidden.
+			if (ctx) ctx.ui.setWorkingIndicator({ frames: [] });
 			ticker ??= setInterval(tick, FRAME_MS);
 		}
 		if (activity.kind === "idle" && ticker) {
