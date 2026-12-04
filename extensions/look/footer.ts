@@ -22,11 +22,14 @@ import { readRepo } from "./git.ts";
 import { type Quota, type Route, readQuotas, readRoute } from "./magpie.ts";
 import { cometFrames, type FooterModel, type GitView, renderFooter, type Totals } from "./footer-render.ts";
 import { addDelta, finalRate, type Generation, liveRate, startGeneration, timeToFirstToken } from "./throughput.ts";
+import { WORKING_WORDS } from "./words.ts";
 
 /** How often the repository is read again while nothing else asks for it (a commit made in another terminal). */
 const GIT_POLL_MS = 8_000;
 const FRAME_MS = 100;
 const SPEED_HISTORY = 12;
+/** How long the working status keeps one word before the next. */
+const WORD_MS = 3_000;
 
 /** What Pi is doing, from the start of a run to the moment it settles. */
 type Phase =
@@ -36,7 +39,8 @@ type Phase =
 	| { kind: "writing"; generation: Generation } // text or tool-call arguments
 	| { kind: "tools"; running: ReadonlyMap<string, string> }; // tool calls executing, by call id
 
-type Activity = { kind: "idle" } | { kind: "busy"; since: number; phase: Phase };
+/** While busy, `words` is the order the working status shows its words in, shuffled at each run. */
+type Activity = { kind: "idle" } | { kind: "busy"; since: number; words: readonly string[]; phase: Phase };
 
 type ActivityEvent =
 	| { type: "run-started" }
@@ -50,7 +54,7 @@ type ActivityEvent =
 function nextActivity(activity: Activity, event: ActivityEvent, now: number): Activity {
 	if (event.type === "settled") return { kind: "idle" };
 	const busy: Extract<Activity, { kind: "busy" }> =
-		activity.kind === "busy" ? activity : { kind: "busy", since: now, phase: { kind: "preparing" } };
+		activity.kind === "busy" ? activity : { kind: "busy", since: now, words: shuffled(WORKING_WORDS), phase: { kind: "preparing" } };
 	const phase = busy.phase;
 	switch (event.type) {
 		case "run-started":
@@ -78,20 +82,22 @@ function nextActivity(activity: Activity, event: ActivityEvent, now: number): Ac
 	}
 }
 
+/** A copy of `items` in random order (Fisher-Yates). */
+function shuffled<T>(items: readonly T[]): T[] {
+	const copy = [...items];
+	for (let index = copy.length - 1; index > 0; index--) {
+		const other = Math.floor(Math.random() * (index + 1));
+		[copy[index], copy[other]] = [copy[other], copy[index]];
+	}
+	return copy;
+}
+
+/** A word of the run's shuffled list, the next one every `WORD_MS`, then the time the run has taken. */
 function workingMessage(activity: Activity, now: number): string | undefined {
 	if (activity.kind === "idle") return undefined;
-	const phase = activity.phase;
-	const label =
-		phase.kind === "preparing"
-			? "Working"
-			: phase.kind === "waiting"
-				? "Waiting for the model"
-				: phase.kind === "thinking"
-					? "Thinking"
-					: phase.kind === "writing"
-						? "Writing"
-						: `Running ${[...new Set(phase.running.values())].join(", ")}`;
-	return `${label} · ${Math.floor((now - activity.since) / 1000)}s`;
+	const elapsed = now - activity.since;
+	const word = activity.words[Math.floor(elapsed / WORD_MS) % activity.words.length];
+	return `${word} · ${Math.floor(elapsed / 1000)}s`;
 }
 
 /** Reads of the repository never overlap: a read asked for during another one runs once that one ends. */
