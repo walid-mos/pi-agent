@@ -248,7 +248,7 @@ function $token_limit_value(_lim_0) {
 
 function $model_context_cap(_m_0) {
   if (_m_0.$ === "Deepseek") {
-    return "45000";
+    return "168000";
   } else if (_m_0.$ === "Glm") {
     return "168000";
   } else {
@@ -429,9 +429,7 @@ function $under_limit(_lim_0, _s_0) {
   } else if (_lim_0.$ === "Max60k") {
     if (_s_0.$ === "Under40k") {
       return true;
-    } else if (_s_0.$ === "Between40kAnd45k") {
-      return true;
-    } else if (_s_0.$ === "Between45kAnd60k") {
+    } else if (_s_0.$ === "Between40kAnd60k") {
       return true;
     } else {
       return false;
@@ -439,9 +437,7 @@ function $under_limit(_lim_0, _s_0) {
   } else {
     if (_s_0.$ === "Under40k") {
       return true;
-    } else if (_s_0.$ === "Between40kAnd45k") {
-      return true;
-    } else if (_s_0.$ === "Between45kAnd60k") {
+    } else if (_s_0.$ === "Between40kAnd60k") {
       return true;
     } else if (_s_0.$ === "Between60kAnd100k") {
       return true;
@@ -451,16 +447,8 @@ function $under_limit(_lim_0, _s_0) {
   }
 }
 
-function $fits_context(_m_0, _s_0) {
-  if (_m_0.$ === "Deepseek") {
-    if (_s_0.$ === "Under40k") {
-      return true;
-    } else if (_s_0.$ === "Between40kAnd45k") {
-      return true;
-    } else {
-      return false;
-    }
-  } else if (_m_0.$ === "Glm") {
+function $fits_context_flag(_inco_0, _s_0) {
+  if (_inco_0) {
     if (_s_0.$ === "Over168k") {
       return false;
     } else {
@@ -469,6 +457,10 @@ function $fits_context(_m_0, _s_0) {
   } else {
     return true;
   }
+}
+
+function $fits_context(_m_0, _s_0) {
+  return $fits_context_flag($$is_inco(_m_0), _s_0);
 }
 
 function $guarded_ok_flag(_within_0, _has_hc_0) {
@@ -644,6 +636,7 @@ function $Bool_and(_a_0, _b_0) {
 
 const $$primary_of = $primary_of;
 const $$backups_of = $backups_of;
+const $$is_inco = $is_inco;
 const $$under_limit = $under_limit;
 const $$guarded_ok = $guarded_ok;
 const $$intent_is = $intent_is;
@@ -674,6 +667,7 @@ const $$members_of_target = $members_of_target;export default {
   "same_intent": run_lib((a0,a1) => run_loop($same_intent(a0,a1)), 2),
   "intent_is": run_lib((a0,a1) => run_loop($intent_is(a0,a1)), 2),
   "under_limit": run_lib((a0,a1) => run_loop($under_limit(a0,a1)), 2),
+  "fits_context_flag": run_lib((a0,a1) => run_loop($fits_context_flag(a0,a1)), 2),
   "fits_context": run_lib((a0,a1) => run_loop($fits_context(a0,a1)), 2),
   "guarded_ok_flag": run_lib((a0,a1) => run_loop($guarded_ok_flag(a0,a1)), 2),
   "guarded_ok": run_lib((a0,a1,a2) => run_loop($guarded_ok(a0,a1,a2)), 3),

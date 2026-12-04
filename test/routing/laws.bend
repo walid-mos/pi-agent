@@ -67,7 +67,7 @@ law mid_session_debug_serves_glm:
 
 law under_60k_small_code_goes_to_quick_build_auto:
   for session: Policy.Session
-  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.SmallCode{}}, Policy.Between45kAnd60k{}, False{}, False{}}, session}) == Policy.Outcome{Policy.QuickBuild{}, Policy.Inherit{}} : Policy.Outcome}
+  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.SmallCode{}}, Policy.Between40kAnd60k{}, False{}, False{}}, session}) == Policy.Outcome{Policy.QuickBuild{}, Policy.Inherit{}} : Policy.Outcome}
 
 law short_user_lookup_goes_to_quick_at_low:
   for session: Policy.Session
@@ -103,7 +103,7 @@ law over_60k_small_code_keeps_session:
 law over_40k_lookup_keeps_session:
   for target: Policy.Target
   for has_hc: Bool
-  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Lookup{}}, Policy.Between40kAnd45k{}, has_hc, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
+  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Lookup{}}, Policy.Between40kAnd60k{}, has_hc, False{}}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
 
 # --- Unclaimed turns (including <hc> notifications) keep the warm session group; fresh unclaimed turns start on Write (Sol).
 
@@ -125,7 +125,7 @@ law fresh_unclaimed_turn_goes_to_write:
   for has_hc: Bool
   {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.NoIntent{}, size, has_hc, False{}}, Policy.Fresh{}}) == Policy.Outcome{Policy.Write{}, Policy.Inherit{}} : Policy.Outcome}
 
-# --- Tool results stay in their turn's target; hard model context caps evict Deepseek >45k and all Inco >168k.
+# --- Tool results stay in their turn's target; the 168k Inco cap keeps debug/quick alive up to 168k and evicts above it.
 
 law tool_result_stays_in_target:
   for target: Policy.Target
@@ -135,16 +135,8 @@ law tool_result_stays_in_target:
 law debug_inside_turn_up_to_168k_keeps_glm:
   {Policy.served_model(Policy.router(), Policy.Inside{Policy.Search{}, Policy.Between100kAnd168k{}}) == Policy.Glm{} : Policy.Model}
 
-def is_deepseek(m: Policy.Model) -> Bool:
-  match m:
-    case Policy.Deepseek{}:
-      True{}
-    case _:
-      False{}
-
-law over_45k_inside_turn_never_serves_deepseek:
-  for target: Policy.Target
-  {is_deepseek(Policy.served_model(Policy.router(), Policy.Inside{target, Policy.Between45kAnd60k{}})) == False{} : Bool}
+law quick_inside_turn_up_to_168k_keeps_deepseek:
+  {Policy.served_model(Policy.router(), Policy.Inside{Policy.Quick{}, Policy.Between100kAnd168k{}}) == Policy.Deepseek{} : Policy.Model}
 
 law over_168k_start_never_serves_inco:
   for said: Policy.Said

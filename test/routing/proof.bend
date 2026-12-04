@@ -39,9 +39,7 @@ def Laws.hc_search_keeps_session(target, size):
   match size:
     case Policy.Under40k{}:
       {==}
-    case Policy.Between40kAnd45k{}:
-      {==}
-    case Policy.Between45kAnd60k{}:
+    case Policy.Between40kAnd60k{}:
       {==}
     case Policy.Between60kAnd100k{}:
       {==}
@@ -54,9 +52,7 @@ def Laws.hc_small_code_keeps_session(target, size):
   match size:
     case Policy.Under40k{}:
       {==}
-    case Policy.Between40kAnd45k{}:
-      {==}
-    case Policy.Between45kAnd60k{}:
+    case Policy.Between40kAnd60k{}:
       {==}
     case Policy.Between60kAnd100k{}:
       {==}
@@ -69,9 +65,7 @@ def Laws.hc_lookup_keeps_session(target, size):
   match size:
     case Policy.Under40k{}:
       {==}
-    case Policy.Between40kAnd45k{}:
-      {==}
-    case Policy.Between45kAnd60k{}:
+    case Policy.Between40kAnd60k{}:
       {==}
     case Policy.Between60kAnd100k{}:
       {==}
@@ -103,13 +97,9 @@ def Laws.no_intent_keeps_session(target, size, has_hc):
       {==}
     case Policy.Under40k{} False{}:
       {==}
-    case Policy.Between40kAnd45k{} True{}:
+    case Policy.Between40kAnd60k{} True{}:
       {==}
-    case Policy.Between40kAnd45k{} False{}:
-      {==}
-    case Policy.Between45kAnd60k{} True{}:
-      {==}
-    case Policy.Between45kAnd60k{} False{}:
+    case Policy.Between40kAnd60k{} False{}:
       {==}
     case Policy.Between60kAnd100k{} True{}:
       {==}
@@ -130,13 +120,9 @@ def Laws.doubt_keeps_session(intent, target, size, has_hc):
       {==}
     case Policy.Under40k{} False{}:
       {==}
-    case Policy.Between40kAnd45k{} True{}:
+    case Policy.Between40kAnd60k{} True{}:
       {==}
-    case Policy.Between40kAnd45k{} False{}:
-      {==}
-    case Policy.Between45kAnd60k{} True{}:
-      {==}
-    case Policy.Between45kAnd60k{} False{}:
+    case Policy.Between40kAnd60k{} False{}:
       {==}
     case Policy.Between60kAnd100k{} True{}:
       {==}
@@ -157,13 +143,9 @@ def Laws.fresh_unclaimed_turn_goes_to_write(size, has_hc):
       {==}
     case Policy.Under40k{} False{}:
       {==}
-    case Policy.Between40kAnd45k{} True{}:
+    case Policy.Between40kAnd60k{} True{}:
       {==}
-    case Policy.Between40kAnd45k{} False{}:
-      {==}
-    case Policy.Between45kAnd60k{} True{}:
-      {==}
-    case Policy.Between45kAnd60k{} False{}:
+    case Policy.Between40kAnd60k{} False{}:
       {==}
     case Policy.Between60kAnd100k{} True{}:
       {==}
@@ -184,26 +166,8 @@ def Laws.tool_result_stays_in_target(target, size):
 def Laws.debug_inside_turn_up_to_168k_keeps_glm():
   {==}
 
-def Laws.over_45k_inside_turn_never_serves_deepseek(target):
-  match target:
-    case Policy.Write{}:
-      {==}
-    case Policy.FrontendBuild{}:
-      {==}
-    case Policy.Build{}:
-      {==}
-    case Policy.Think{}:
-      {==}
-    case Policy.Review{}:
-      {==}
-    case Policy.Search{}:
-      {==}
-    case Policy.QuickBuild{}:
-      {==}
-    case Policy.Quick{}:
-      {==}
-    case Policy.Mini{}:
-      {==}
+def Laws.quick_inside_turn_up_to_168k_keeps_deepseek():
+  {==}
 
 def Laws.over_168k_start_never_serves_inco(said, high_effort, session, has_hc):
   match said:
@@ -385,9 +349,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
       match high_effort size:
         case True{} Policy.Under40k{}:
           {==}
-        case True{} Policy.Between40kAnd45k{}:
-          {==}
-        case True{} Policy.Between45kAnd60k{}:
+        case True{} Policy.Between40kAnd60k{}:
           {==}
         case True{} Policy.Between60kAnd100k{}:
           {==}
@@ -397,9 +359,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
           {==}
         case False{} Policy.Under40k{}:
           {==}
-        case False{} Policy.Between40kAnd45k{}:
-          {==}
-        case False{} Policy.Between45kAnd60k{}:
+        case False{} Policy.Between40kAnd60k{}:
           {==}
         case False{} Policy.Between60kAnd100k{}:
           {==}
@@ -411,9 +371,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
       match high_effort size:
         case True{} Policy.Under40k{}:
           {==}
-        case True{} Policy.Between40kAnd45k{}:
-          {==}
-        case True{} Policy.Between45kAnd60k{}:
+        case True{} Policy.Between40kAnd60k{}:
           {==}
         case True{} Policy.Between60kAnd100k{}:
           {==}
@@ -423,9 +381,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
           {==}
         case False{} Policy.Under40k{}:
           {==}
-        case False{} Policy.Between40kAnd45k{}:
-          {==}
-        case False{} Policy.Between45kAnd60k{}:
+        case False{} Policy.Between40kAnd60k{}:
           {==}
         case False{} Policy.Between60kAnd100k{}:
           {==}
@@ -439,9 +395,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
           match size:
             case Policy.Under40k{}:
               {==}
-            case Policy.Between40kAnd45k{}:
-              {==}
-            case Policy.Between45kAnd60k{}:
+            case Policy.Between40kAnd60k{}:
               {==}
             case Policy.Between60kAnd100k{}:
               {==}
@@ -453,9 +407,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
           match size:
             case Policy.Under40k{}:
               {==}
-            case Policy.Between40kAnd45k{}:
-              {==}
-            case Policy.Between45kAnd60k{}:
+            case Policy.Between40kAnd60k{}:
               {==}
             case Policy.Between60kAnd100k{}:
               {==}
@@ -467,9 +419,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
           match size:
             case Policy.Under40k{}:
               {==}
-            case Policy.Between40kAnd45k{}:
-              {==}
-            case Policy.Between45kAnd60k{}:
+            case Policy.Between40kAnd60k{}:
               {==}
             case Policy.Between60kAnd100k{}:
               {==}
@@ -481,9 +431,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
           match size:
             case Policy.Under40k{}:
               {==}
-            case Policy.Between40kAnd45k{}:
-              {==}
-            case Policy.Between45kAnd60k{}:
+            case Policy.Between40kAnd60k{}:
               {==}
             case Policy.Between60kAnd100k{}:
               {==}
@@ -495,9 +443,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
           match high_effort size:
             case True{} Policy.Under40k{}:
               {==}
-            case True{} Policy.Between40kAnd45k{}:
-              {==}
-            case True{} Policy.Between45kAnd60k{}:
+            case True{} Policy.Between40kAnd60k{}:
               {==}
             case True{} Policy.Between60kAnd100k{}:
               {==}
@@ -507,9 +453,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
               {==}
             case False{} Policy.Under40k{}:
               {==}
-            case False{} Policy.Between40kAnd45k{}:
-              {==}
-            case False{} Policy.Between45kAnd60k{}:
+            case False{} Policy.Between40kAnd60k{}:
               {==}
             case False{} Policy.Between60kAnd100k{}:
               {==}
@@ -521,9 +465,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
           match high_effort size:
             case True{} Policy.Under40k{}:
               {==}
-            case True{} Policy.Between40kAnd45k{}:
-              {==}
-            case True{} Policy.Between45kAnd60k{}:
+            case True{} Policy.Between40kAnd60k{}:
               {==}
             case True{} Policy.Between60kAnd100k{}:
               {==}
@@ -533,9 +475,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
               {==}
             case False{} Policy.Under40k{}:
               {==}
-            case False{} Policy.Between40kAnd45k{}:
-              {==}
-            case False{} Policy.Between45kAnd60k{}:
+            case False{} Policy.Between40kAnd60k{}:
               {==}
             case False{} Policy.Between60kAnd100k{}:
               {==}
@@ -547,9 +487,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
           match high_effort size:
             case True{} Policy.Under40k{}:
               {==}
-            case True{} Policy.Between40kAnd45k{}:
-              {==}
-            case True{} Policy.Between45kAnd60k{}:
+            case True{} Policy.Between40kAnd60k{}:
               {==}
             case True{} Policy.Between60kAnd100k{}:
               {==}
@@ -559,9 +497,7 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
               {==}
             case False{} Policy.Under40k{}:
               {==}
-            case False{} Policy.Between40kAnd45k{}:
-              {==}
-            case False{} Policy.Between45kAnd60k{}:
+            case False{} Policy.Between40kAnd60k{}:
               {==}
             case False{} Policy.Between60kAnd100k{}:
               {==}

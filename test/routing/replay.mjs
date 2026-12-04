@@ -17,8 +17,7 @@ const intentByText = new Map(INTENTS.map(($) => [policy.text_of({ $ }), { $ }]))
 const MAX_40K = Number(policy.token_limit_value({ $: "Max40k" }));
 const MAX_60K = Number(policy.token_limit_value({ $: "Max60k" }));
 const MAX_100K = Number(policy.token_limit_value({ $: "Max100k" }));
-const DEEPSEEK_CAP = Number(policy.model_context_cap({ $: "Deepseek" }));
-const GLM_CAP = Number(policy.model_context_cap({ $: "Glm" }));
+const INCO_CAP = Number(policy.model_context_cap({ $: "Glm" }));
 
 const lines = fs.readFileSync(0, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
 const { since } = lines.pop();
@@ -26,10 +25,9 @@ const { since } = lines.pop();
 const sizeOf = (tokens) => {
   const n = tokens ?? 0;
   if (n < MAX_40K) return { $: "Under40k" };
-  if (n <= DEEPSEEK_CAP) return { $: "Between40kAnd45k" };
-  if (n < MAX_60K) return { $: "Between45kAnd60k" };
+  if (n < MAX_60K) return { $: "Between40kAnd60k" };
   if (n < MAX_100K) return { $: "Between60kAnd100k" };
-  if (n <= GLM_CAP) return { $: "Between100kAnd168k" };
+  if (n <= INCO_CAP) return { $: "Between100kAnd168k" };
   return { $: "Over168k" };
 };
 const intentOf = (text, rec) => {

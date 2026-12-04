@@ -50,11 +50,10 @@ type RuleEffort is Data:
   Inherit{}
   PinLow{}
 
-# Request context size bands relative to rule guards (40k, 60k, 100k) and hard model caps (Deepseek 45k, Glm 168k).
+# Request context size bands relative to rule guards (40k, 60k, 100k) and the 168k hard Inco model cap.
 type ContextSize is Data:
   Under40k{}
-  Between40kAnd45k{}
-  Between45kAnd60k{}
+  Between40kAnd60k{}
   Between60kAnd100k{}
   Between100kAnd168k{}
   Over168k{}
@@ -183,7 +182,7 @@ def token_limit_value(lim: TokenLimit) -> String:
 def model_context_cap(m: Model) -> String:
   match m:
     case Deepseek{}:
-      "45000"
+      "168000"
     case Glm{}:
       "168000"
     case _:
@@ -318,37 +317,28 @@ def under_limit(lim: TokenLimit, s: ContextSize) -> Bool:
       False{}
     case Max60k{} Under40k{}:
       True{}
-    case Max60k{} Between40kAnd45k{}:
-      True{}
-    case Max60k{} Between45kAnd60k{}:
+    case Max60k{} Between40kAnd60k{}:
       True{}
     case Max60k{} _:
       False{}
     case Max100k{} Under40k{}:
       True{}
-    case Max100k{} Between40kAnd45k{}:
-      True{}
-    case Max100k{} Between45kAnd60k{}:
+    case Max100k{} Between40kAnd60k{}:
       True{}
     case Max100k{} Between60kAnd100k{}:
       True{}
     case Max100k{} _:
       False{}
 
-def fits_context(m: Model, s: ContextSize) -> Bool:
-  match m s:
-    case Deepseek{} Under40k{}:
-      True{}
-    case Deepseek{} Between40kAnd45k{}:
-      True{}
-    case Deepseek{} _:
+def fits_context_flag(inco: Bool, s: ContextSize) -> Bool:
+  match inco s:
+    case True{} Over168k{}:
       False{}
-    case Glm{} Over168k{}:
-      False{}
-    case Glm{} _:
-      True{}
     case _ _:
       True{}
+
+def fits_context(m: Model, s: ContextSize) -> Bool:
+  fits_context_flag(is_inco(m), s)
 
 def guarded_ok_flag(within: Bool, has_hc: Bool) -> Bool:
   match within has_hc:
