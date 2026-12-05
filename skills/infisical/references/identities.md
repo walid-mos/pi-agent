@@ -27,7 +27,9 @@ Keep one line per identity. No secret values, no client IDs.
 | `ops-reader` | Universal Auth, TTL 1 h | `ops` (Viewer) | ops LXC, `/etc/ops/ops-reader.env` (user `ops`) | 2026-11-24 |
 | `relay-reader` | Universal Auth, TTL 1 h | `relay` (Viewer) | relay LXC, `/etc/relay/relay-reader.env` (user `relay`) | 2026-11-24 |
 
-Copies of a secret in more than one vault: none.
+Copies of a secret in more than one vault: `RESEND_API_KEY` of `nextnode-landing` (`prod`, root) is copied to
+`core:/homelab/vaultwarden-release-watch`, where `~/.local/bin/vaultwarden-release-watch` reads it to send its mail.
+After a rotation, copy it again with `scripts/copy-secret.sh`.
 
 Accounts outside Infisical opened with secrets from here: the agent's Bitwarden account, from `core:/tools/bitwarden`
 (environment `main`: `BW_CLIENTID`, `BW_CLIENTSECRET`, `BW_PASSWORD`). It is a member of the user's Bitwarden
