@@ -81,6 +81,12 @@ if [ -n "${INFISICAL_PROFILE:-}" ]; then
   infisical_args+=(--profile "$INFISICAL_PROFILE")
 fi
 
+# `infisical run` without a session opens the browser to log in and waits there, which a scheduled job cannot answer.
+# `infisical login status` only reports, so it is asked first (INFISICAL_PROFILE, when set, selects its profile too).
+infisical login status --domain "$INFISICAL_DOMAIN" --json 2>/dev/null |
+  jq -e '.sessions | any(.status == "authenticated")' >/dev/null 2>&1 ||
+  die "the Infisical CLI holds no session on this Mac: run \`infisical login\` there"
+
 # Body travels on stdin via printf (no shell expansion, no temp file); subject via env.
 printf '%s' "$body" |
   ALERT_INTERNAL_SEND=1 \
