@@ -1,0 +1,6 @@
+{
+	"ignorePatterns": ["dist/**", "pnpm-lock.yaml"],
+	"useTabs": true,
+	"singleQuote": true,
+	"semi": false
+}

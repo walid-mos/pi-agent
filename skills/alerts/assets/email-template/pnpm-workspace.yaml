@@ -1,0 +1,6 @@
+allowBuilds:
+  esbuild: false
+
+permissions:
+  tsdown:
+    skills: false

@@ -6,7 +6,9 @@ description: Our rules for alerting the user - email through Resend as the prima
 # Alerts: sending alerts to the user by email
 
 Email through Resend is the primary channel for alerting the user. Sending goes through one shared script,
-`scripts/send-alert.sh`, so no watcher or agent duplicates API calls or handles mail credentials directly.
+`scripts/send-alert.sh`, which renders the React Email template in `assets/email-template` with
+`@nextnode-solutions/email-manager` (both HTML and plain-text fallback) so no watcher or agent duplicates API calls or
+handles mail credentials directly.
 
 ## Channel boundary
 
@@ -19,7 +21,8 @@ Email through Resend is the primary channel for alerting the user. Sending goes 
 ## Sending an alert
 
 Run `scripts/send-alert.sh` (from this skill's directory, or `~/.pi/agent/skills/alerts/scripts/send-alert.sh` from a
-watcher or LaunchAgent). It needs `bash`, `infisical` (logged in as the user), `jq`, and `curl`.
+watcher or LaunchAgent). It needs `bash`, `infisical` (logged in as the user), and `node`, plus the built package in
+`assets/email-template` (installed from its frozen lockfile and built by the dotfiles `chezmoi apply` script).
 
 ```sh
 ~/.pi/agent/skills/alerts/scripts/send-alert.sh "<subject>" "<body text>"
@@ -29,17 +32,23 @@ For multi-line bodies or prompts, omit the second argument (or pass `-`) and pip
 quotes, `$` signs, and backticks are never expanded by the shell:
 
 ```sh
-~/.pi/agent/skills/alerts/scripts/send-alert.sh "<subject>" <<'EOF'
+~/.pi/agent/skills/alerts/scripts/send-alert.sh --severity warning --source <name> "<subject>" <<'EOF'
 ...
 EOF
 ```
 
+- Optional flags before `<subject>`: `--severity info|warning|error` (defaults to `info`), `--source <name>`, and
+  `--prompt <text>`.
+- When `--prompt` is omitted and the body contains a block delimited by standalone `---` lines, the template renders
+  that block in a dedicated monospace well so it can be copy-pasted intact into an agent session.
 - It prints nothing on success and exits non-zero with the cause on stderr on failure.
-- It reads `RESEND_API_KEY`, `MAIL_FROM`, and `MAIL_TO` at run time from Infisical (`core:/tools/alerts`, environment
-  `main`) through `~/.config/infisical/core.env`, and only inside the child that posts to Resend. Never hardcode an
-  email address, sender domain, or API key in a script, skill, or LaunchAgent.
-- If `core.env` is missing or the user's Infisical session has expired, `scripts/send-alert.sh` fails loudly: stop and
-  report it rather than falling back to a local file or another notification tool.
+- It reads `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_TO`, and optional `ALERT_LOGO_URL` at run time from Infisical
+  (`core:/tools/alerts`, environment `main`) through `~/.config/infisical/core.env`, and only inside the Node child that
+  sends to Resend. Never hardcode an email address, sender domain, logo URL, or API key in a script, skill, or
+  LaunchAgent.
+- If `core.env` is missing, `assets/email-template` is not built, or the user's Infisical session has expired,
+  `scripts/send-alert.sh` fails loudly: stop and report it rather than falling back to a local file or another
+  notification tool.
 
 ## What goes into an alert
 
@@ -48,16 +57,16 @@ EOF
 - **Body:** plain text, self-contained for someone reading away from the terminal:
   1. What happened (the observed fact, version, host, or error).
   2. When follow-up work will be handed to an agent (such as updating a service and cleaning up a workaround), include a
-     copy-pasteable prompt listing every exact target, step, verification check, and cleanup item so the user can hand
-     it straight to an agent without reconstructing context.
+     copy-pasteable prompt between standalone `---` lines (or via `--prompt`) listing every exact target, step,
+     verification check, and cleanup item so the user can hand it straight to an agent without reconstructing context.
   3. How to stop the alert if a scheduled job repeats it.
 
 ## Watchers and scheduled jobs
 
 - Call `~/.pi/agent/skills/alerts/scripts/send-alert.sh` instead of embedding `curl` or `infisical run` in each watcher,
-  so credentials, retries, and error handling live in one place.
-- Set `EnvironmentVariables.PATH` in a LaunchAgent plist to include `/opt/homebrew/bin` (for `infisical`), because
-  `launchd` runs with a minimal `PATH` that omits Homebrew binaries.
+  so credentials, rendering, retries, and error handling live in one place.
+- Set `EnvironmentVariables.PATH` in a LaunchAgent plist to include `/opt/homebrew/bin` (for `infisical` and `node`),
+  because `launchd` runs with a minimal `PATH` that omits Homebrew binaries.
 - Alert on check failures too (network error, upstream format change, missing tool), so silence means "checked and
   nothing to report" rather than a broken monitor. If sending the alert itself fails, log the error to stderr (the
   job's log) and exit non-zero.

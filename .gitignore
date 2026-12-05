@@ -14,6 +14,9 @@
 !/proofs/
 !/test/
 !/skills/
+# Installed dependencies and build output for skill helper packages (restored from lockfile by dotfiles)
+skills/**/node_modules/
+skills/**/dist/
 !/prompts/
 !/themes/
 
