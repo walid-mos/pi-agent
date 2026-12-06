@@ -90,5 +90,5 @@ Every new backup target is finished only when all five checks pass:
 - [ ] **Initial backup ran cleanly** and `restic snapshots` shows the new snapshot on Hetzner (and NAS mirror if configured).
 - [ ] **Live restore test succeeded** from Hetzner into a temporary directory, with integrity verified (file SHA-256 comparison, `PRAGMA integrity_check`, or `gzip -t`), then cleaned up.
 - [ ] **`HOMELAB_BACKUPS` updated** in `core:/homelab/reference` (`write-secret.sh update`) with the new repository entry.
-- [ ] **Watcher updated** (`~/.config/homelab-backup/watch-backups.sh` on `mac-studio`) so snapshot freshness and job health are checked daily, then run `watch-backups.sh` and confirm `OK`.
+- [ ] **Watcher updated** (add the job's heartbeat POST to the backup script and register it in `ops-backup-watch` on `ops`, then run `ops-backup-watch.service` and confirm `OK`).
 - [ ] **Off-homelab recovery updated:** if a new `RESTIC_PW_*` (or service encryption key) was created, ask the user to store it in Apple Passwords and confirm before closing.

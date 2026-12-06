@@ -42,20 +42,17 @@ The exact list of repositories, subaccounts, scripts, timers, LaunchAgents, loca
 - **Proxmox & Vaultwarden (`pve-homelab`):** daily atomic Vaultwarden backup (`db.sqlite3`, `rsa_key.pem`, `attachments/`, container config) + `/etc/pve` + weekly snapshot `vzdump` of the other LXC containers, pushed to its dedicated Hetzner subaccount and mirrored locally to the NAS via atomic `tar | ssh`.
 - **Infisical (`infisical`):** daily validated PostgreSQL dump pushed from the Mac Studio to its dedicated Hetzner subaccount and mirrored locally to the NAS via atomic `tar | ssh`.
 
-Monitoring runs on the Mac Studio (`local.homelab-backup-watch`, daily) and checks Vaultwarden's `/alive` endpoint, snapshot freshness (< 36 h) across offsite repositories, and systemd unit health on `pve`. Alerts go exclusively through the `alerts` skill (`~/.pi/agent/skills/alerts/scripts/send-alert.sh`), because `core:/tools/alerts` has no machine identity and must never be granted to `pve` or an LXC.
+Monitoring is split across two hosts to avoid a single point of failure: backup heartbeats and service health run on the dedicated `ops` LXC (`ops-backup-watch.timer` daily at 09:00 and `ops-health-watch.timer` every 15 min) and alert via the dedicated `alerts` LXC, while `mac-studio` runs a lightweight cross-watchdog (`local.pve-liveness-watch`, every 15 min) that alerts directly through `~/.pi/agent/skills/alerts/scripts/send-alert.sh` if Proxmox or the `alerts` LXC goes down.
 
 ## Checking status
 
 Run these checks when the user asks whether backups are healthy or before changing a job:
 
 ```sh
-# Run the Mac Studio watcher on demand (prints "OK" or sends an alert and exits non-zero)
-~/.config/homelab-backup/watch-backups.sh
-
-# Inspect scheduled jobs on macOS and Proxmox
+# Inspect scheduled backup jobs and watchers across Proxmox, ops, alerts, and macOS
+ssh pve 'systemctl list-timers "homelab-backup-*" --no-pager; pct exec 171 -- systemctl start ops-backup-watch.service && pct exec 171 -- journalctl -u ops-backup-watch.service -n 5 --no-pager'
 launchctl print "gui/$(id -u)/local.infisical-offsite-backup" | grep -E 'state|last exit code'
-launchctl print "gui/$(id -u)/local.homelab-backup-watch" | grep -E 'state|last exit code'
-ssh pve 'systemctl list-timers "homelab-backup-*" --no-pager; systemctl status "homelab-backup-*.service" --no-pager -n 10'
+launchctl print "gui/$(id -u)/local.pve-liveness-watch" | grep -E 'state|last exit code'
 ```
 
 To inspect latest snapshots on a repo without exposing passwords, read the repository URI and password file path from `HOMELAB_BACKUPS` and run `restic -r <repo> --password-file <pw> snapshots --latest 5` on that repository's `runner_host`.

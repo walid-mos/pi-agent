@@ -71,5 +71,6 @@ EOF
   nothing to report" rather than a broken monitor. If sending the alert itself fails, log the error to stderr (the
   job's log) and exit non-zero.
 - `scripts/send-alert.sh` reads from `core`, which has no machine identity and uses the user's CLI session on their
-  Macs. If an unattended server or LXC ever needs to send email alerts, do not grant it access to `core`: create a
-  dedicated vault and Universal Auth identity as the `infisical` skill requires.
+  Macs (used by Mac agents and cross-watchdogs that must work even if Proxmox is down). Unattended homelab services
+  and watchers on Proxmox must never be granted access to `core`: they send alerts through the dedicated `alerts` LXC
+  service (backed by its own `alerts` vault and Universal Auth `alerts-reader` identity).

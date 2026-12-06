@@ -26,10 +26,12 @@ Keep one line per identity. No secret values, no client IDs.
 | `magpie-reader` | Universal Auth, TTL 1 h | `magpie` (Viewer) | Magpie LXC, `~magpie/.config/infisical/magpie-reader.env` | 2026-11-24 |
 | `ops-reader` | Universal Auth, TTL 1 h | `ops` (Viewer) | ops LXC, `/etc/ops/ops-reader.env` (user `ops`) | 2026-11-24 |
 | `relay-reader` | Universal Auth, TTL 1 h | `relay` (Viewer) | relay LXC, `/etc/relay/relay-reader.env` (user `relay`) | 2026-11-24 |
+| `alerts-reader` | Universal Auth, TTL 1 h | `alerts` (Viewer) | alerts LXC, `/etc/alerts/alerts-reader.env` (user `alerts`) | 2026-12-07 |
 
-Copies of a secret in more than one vault: `RESEND_API_KEY` of `nextnode-landing` (`prod`, root) is copied to
-`core:/tools/alerts`, where `skills/alerts/scripts/send-alert.sh` reads it to send alert emails. After a rotation,
-copy it again with `scripts/copy-secret.sh`.
+Copies of a secret in more than one vault:
+- `RESEND_API_KEY` of `nextnode-landing` (`prod`, root) is copied to `core:/tools/alerts` (Mac fallback in `send-alert.sh`) and to `alerts:/` (CT 176 mailer). After a rotation, copy it to both with `scripts/copy-secret.sh`.
+- `MAIL_FROM`, `MAIL_TO`, and `ALERT_LOGO_URL` are mirrored between `core:/tools/alerts` and `alerts:/`.
+- `ALERTS_API_TOKEN` is shared across `alerts:/` (server verification), `ops:/alerts` (homelab watchers), and `core:/tools/alerts` (Mac Studio CLI/watchdog). Rotate in all three together.
 
 Accounts outside Infisical opened with secrets from here: the agent's Bitwarden account, from `core:/tools/bitwarden`
 (environment `main`: `BW_CLIENTID`, `BW_CLIENTSECRET`, `BW_PASSWORD`). It is a member of the user's Bitwarden
