@@ -1,7 +1,26 @@
-import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { Theme, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Value } from "typebox/value";
-import { AskParams, AskResult, terminalText } from "./questionnaire.ts";
+import { type Answer, AskParams, AskResult, type Question, terminalText } from "./questionnaire.ts";
+
+function answerLines(
+	questions: Question[],
+	answers: Answer[],
+	expanded: boolean,
+	theme: Theme,
+	includeUnansweredPrompts = false,
+): string[] {
+	// Labels in one column, answers in the next, the way look's tool frames show them.
+	const labelWidth = Math.max(0, ...questions.map((question) => terminalText(question.label).length));
+	return questions.flatMap((question) => {
+		const answer = answers.find(({ id }) => id === question.id);
+		if (!answer) {
+			return expanded && includeUnansweredPrompts ? [theme.fg("muted", terminalText(question.prompt)), ""] : [];
+		}
+		const summary = `${theme.fg("muted", terminalText(question.label).padEnd(labelWidth))}  ${theme.fg("text", terminalText(answer.label))}`;
+		return expanded ? [theme.fg("muted", terminalText(question.prompt)), summary, ""] : [summary];
+	});
+}
 
 export const renderQuestionnaire: Pick<ToolDefinition<typeof AskParams, AskResult>, "renderCall" | "renderResult"> = {
 	renderCall(args, theme) {
@@ -18,19 +37,15 @@ export const renderQuestionnaire: Pick<ToolDefinition<typeof AskParams, AskResul
 			return new Text(result.content.flatMap((part) => part.type === "text" ? [terminalText(part.text)] : []).join("\n"), 0, 0);
 		}
 		const questions = details.questions;
-		if (details.cancelled || details.chat) {
-			const status = details.cancelled ? "Cancelled" : "Paused for discussion";
+		if (details.cancelled) {
 			const prompts = expanded ? questions.map(({ prompt }) => terminalText(prompt)) : [];
-			return new Text([theme.fg("warning", status), ...prompts].join("\n"), 0, 0);
+			return new Text([theme.fg("warning", "Cancelled"), ...prompts].join("\n"), 0, 0);
 		}
-		// Labels in one column, answers in the next, the way look's tool frames show them.
-		const labelWidth = Math.max(0, ...questions.map((question) => terminalText(question.label).length));
-		const lines = questions.flatMap((question) => {
-			const answer = details.answers.find(({ id }) => id === question.id);
-			if (!answer) return [];
-			const summary = `${theme.fg("muted", terminalText(question.label).padEnd(labelWidth))}  ${theme.fg("text", terminalText(answer.label))}`;
-			return expanded ? [theme.fg("muted", terminalText(question.prompt)), summary, ""] : [summary];
-		});
+		if (details.chat) {
+			const lines = answerLines(questions, details.chat.initialState.answers, expanded, theme, true);
+			return new Text([theme.fg("warning", "Paused for discussion"), ...lines].join("\n").trimEnd(), 0, 0);
+		}
+		const lines = answerLines(questions, details.answers, expanded, theme);
 		return new Text(lines.join("\n").trimEnd(), 0, 0);
 	},
 };

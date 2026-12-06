@@ -1,27 +1,18 @@
 import { defineTool, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Value } from "typebox/value";
 import { showQuestionnaire } from "./dialog.ts";
-import { AskParams, AskResult, formatAnswers, type Question, normalizeQuestions } from "./questionnaire.ts";
+import { AskParams, AskResult, formatAnswers, normalizeQuestions, type Question, reconcileInitialState } from "./questionnaire.ts";
 import { renderQuestionnaire } from "./transcript.ts";
 
 const NAME = "ask_user_question";
 
-function questionnaireKey(questions: Question[]): string {
-	// Explanations and recommendations can change during the discussion.
-	return JSON.stringify(questions.map(({ id, label, prompt, options, multiSelect }) => ({
-		id, label, prompt, multiSelect,
-		options: options.map(({ value, label }) => ({ value, label })),
-	})));
-}
-
 function resumeState(ctx: ExtensionContext, questions: Question[]) {
-	const key = questionnaireKey(questions);
+	// Only the most recent questionnaire can resume: a submitted or cancelled one ends any earlier pause.
 	for (const entry of ctx.sessionManager.getBranch().toReversed()) {
 		if (entry.type !== "message" || entry.message.role !== "toolResult") continue;
 		const { toolName, isError, details } = entry.message;
-		if (toolName === NAME && !isError && Value.Check(AskResult, details) && questionnaireKey(details.questions) === key) {
-			return details.chat?.initialState;
-		}
+		if (toolName !== NAME || isError || !Value.Check(AskResult, details)) continue;
+		return details.chat ? reconcileInitialState(questions, details.chat.initialState) : undefined;
 	}
 	return undefined;
 }
@@ -32,7 +23,7 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
 		label: "Ask User Question",
 		description: "Ask the user for decisions that require their input. Group all known decisions into one questionnaire. Provide a recommendation when you have one. Omit options for open-ended questions. Answers are returned by question ID. For multiSelect questions the answer is an array of selected values and any custom text. Cancellation and discussion do not authorize any action.",
 		promptSnippet: "Ask the user for consequential decisions using an interactive questionnaire",
-		promptGuidelines: ["Use ask_user_question in its own tool call when a consequential choice requires the user. Resolve low-risk reversible choices using context and established conventions. After the user pauses to discuss a question, reopen the same questionnaire only when they say they are ready."],
+		promptGuidelines: ["Use ask_user_question in its own tool call when a consequential choice requires the user. Resolve low-risk reversible choices using context and established conventions. When the user pauses to discuss a question, already-recorded answers are preserved; reopen the questionnaire with the same IDs only when they say they are ready."],
 		parameters: AskParams,
 		executionMode: "sequential",
 		async execute(_id, params, signal, _onUpdate, ctx) {
@@ -42,8 +33,16 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
 			signal?.throwIfAborted();
 			if (details.chat) {
 				const { label, prompt } = details.chat.question;
-				pi.sendUserMessage(`The user paused the questionnaire to discuss ${label}: ${prompt}\nExplain the trade-offs in chat. Wait until the user says they are ready before reopening the same questionnaire.`, { deliverAs: "followUp" });
-				return { content: [{ type: "text", text: "The user paused the questionnaire for discussion." }], details, terminate: true };
+				const saved = details.chat.initialState.answers;
+				const recorded = saved.length > 0 ? `\nAlready recorded answers:\n${formatAnswers(questions, saved)}` : "";
+				pi.sendUserMessage(
+					`The user paused the questionnaire to discuss ${label}: ${prompt}${recorded}\nExplain the trade-offs in chat. Wait until the user says they are ready before reopening the questionnaire (reuse the same question IDs to keep recorded answers intact).`,
+					{ deliverAs: "followUp" },
+				);
+				const text = saved.length > 0
+					? `The user paused the questionnaire for discussion. Already recorded answers:\n${formatAnswers(questions, saved)}`
+					: "The user paused the questionnaire for discussion.";
+				return { content: [{ type: "text", text }], details, terminate: true };
 			}
 			const text = details.cancelled ? "The user cancelled the questionnaire. No answers were submitted." : formatAnswers(questions, details.answers);
 			return { content: [{ type: "text", text }], details };
