@@ -1,0 +1,18 @@
+{
+  "name": "pi-agent-checks",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "check": "sh scripts/check.sh",
+    "test": "sh scripts/check-extensions.sh",
+    "test:terminal": "node --test extensions/look/index.test.ts",
+    "proof:check": "sh proofs/checkpoint/check-policy.sh && sh proofs/routing/check-policy.sh",
+    "check:email-template": "pnpm --dir skills/alerts/assets/email-template run format:check && pnpm --dir skills/alerts/assets/email-template run lint && pnpm --dir skills/alerts/assets/email-template run type-check && pnpm --dir skills/alerts/assets/email-template run build"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@earendil-works/pi-tui": "1.7.0",
+    "typebox": "1.3.27"
+  }
+}

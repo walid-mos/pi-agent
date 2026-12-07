@@ -1,36 +1,11 @@
 // Tests of the ask-user-question extension: drives the registered tool and dialog through the same
 // ExtensionAPI and TUI contract Pi provides.
 //
-// Run: node --test ~/.pi/agent/extensions/ask-user-question/index.test.ts
+// Run from the repository root after installing the locked test dependencies.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-const AGENT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const piVersion = readFileSync(join(AGENT_ROOT, "install/current-version"), "utf8").trim();
-const piParent = pathToFileURL(join(AGENT_ROOT, "install/releases", piVersion, "index.js")).href;
-const extensionsPrefix = pathToFileURL(join(AGENT_ROOT, "extensions")).href;
-
-registerHooks({
-	resolve(specifier, context, nextResolve) {
-		const isBare =
-			!specifier.startsWith(".") &&
-			!specifier.startsWith("/") &&
-			!specifier.startsWith("#") &&
-			!specifier.startsWith("node:") &&
-			!specifier.startsWith("file:");
-		if (isBare && context.parentURL?.startsWith(extensionsPrefix)) {
-			return nextResolve(specifier, { ...context, parentURL: piParent });
-		}
-		return nextResolve(specifier, context);
-	},
-});
-
-const { default: askUserQuestion } = await import("./index.ts");
+import askUserQuestion from "./index.ts";
 
 type RegisteredTool = {
 	name: string;

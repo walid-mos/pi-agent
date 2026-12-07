@@ -4,6 +4,10 @@
 
 !/.gitignore
 !/README.md
+!/package.json
+!/package-lock.json
+!/scripts/
+!/.github/
 !/settings.json
 !/keybindings.json
 !/AGENTS.md
@@ -18,6 +22,10 @@ skills/**/node_modules/
 skills/**/dist/
 !/prompts/
 !/themes/
+
+# Type-checks the extensions against the release's node_modules (the only install of @earendil-works/*):
+#   ~/Library/pnpm/node_modules/.bin/tsc -p ~/.pi/agent --noEmit  # re-check it after every `pi update`
+!/tsconfig.json
 
 # models.json is rendered by chezmoi from models.json.tmpl with machine-local values (gateway address):
 # track the template, never the rendered file.
