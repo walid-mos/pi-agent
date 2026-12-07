@@ -37,10 +37,13 @@ quotes, `$` signs, and backticks are never expanded by the shell:
 EOF
 ```
 
-- Optional flags before `<subject>`: `--severity info|warning|error` (defaults to `info`), `--source <name>`, and
-  `--prompt <text>`.
-- When `--prompt` is omitted and the body contains a block delimited by standalone `---` lines, the template renders
-  that block in a dedicated monospace well so it can be copy-pasted intact into an agent session.
+- Optional flags before `<subject>`: `--severity info|success|warning|error` (defaults to `info`), `--source <name>`,
+  `--prompt <text>`, `--action-url <https-url>`, and `--action-label <text>`.
+- Bullet lines (`- ...`, with optional `[OK]` / `[RÉTABLI]` / `[NOUVEAU]` / `[ÉCHEC]` / `[RAPPEL]` prefixes) render as
+  a bordered NextNode status list; command/log lines (`Pour ... : <cmd>`, `Consulte ... : <path>`) render in an
+  actions block; a block delimited by standalone `---` lines renders as a copyable monospace agent prompt well.
+- Status icons (`icon-{success,error,warning,info}-v1.png`) are resolved relative to `ALERT_LOGO_URL` so the public
+  repository never hardcodes asset domains.
 - It prints nothing on success and exits non-zero with the cause on stderr on failure.
 - It reads `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_TO`, and optional `ALERT_LOGO_URL` at run time from Infisical
   (`core:/tools/alerts`, environment `main`) through `~/.config/infisical/core.env`, and only inside the Node child that

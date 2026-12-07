@@ -1,5 +1,5 @@
 #!/bin/bash
-# usage: send-alert.sh [--severity info|warning|error] [--source <name>] [--prompt <text>] [--] <subject> [body|-]
+# usage: send-alert.sh [--severity info|success|warning|error] [--source <name>] [--prompt <text>] [--action-url <https-url>] [--action-label <text>] [--] <subject> [body|-]
 # Sends a branded HTML + plain-text alert email to the user through Resend using the React Email template in
 # ../assets/email-template and @nextnode-solutions/email-manager.
 # If [body] is omitted or "-", the body is read from stdin.
@@ -11,13 +11,15 @@ set -euo pipefail
 
 die() { printf 'send-alert.sh: %s\n' "$*" >&2; exit 1; }
 usage() {
-  printf 'usage: send-alert.sh [--severity info|warning|error] [--source <name>] [--prompt <text>] [--] <subject> [body|-]\n' >&2
+  printf 'usage: send-alert.sh [--severity info|success|warning|error] [--source <name>] [--prompt <text>] [--action-url <url>] [--action-label <text>] [--] <subject> [body|-]\n' >&2
   exit 2
 }
 
-severity="info" # default status tone when caller does not classify the alert as warning or error
+severity="info" # default status tone when caller does not classify the alert
 source_name=""  # optional metadata label identifying the watcher or script that sent the alert
 prompt_text=""  # optional explicit agent prompt; otherwise a --- block inside body is rendered as the prompt
+action_url=""   # optional https:// link for a primary CTA button
+action_label="" # optional label for the CTA button
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -34,6 +36,16 @@ while [ $# -gt 0 ]; do
     --prompt)
       [ $# -ge 2 ] || usage
       prompt_text=$2
+      shift 2
+      ;;
+    --action-url)
+      [ $# -ge 2 ] || usage
+      action_url=$2
+      shift 2
+      ;;
+    --action-label)
+      [ $# -ge 2 ] || usage
+      action_label=$2
       shift 2
       ;;
     --help | -h)
@@ -53,8 +65,8 @@ while [ $# -gt 0 ]; do
 done
 
 case "$severity" in
-  info | warning | error) ;;
-  *) die "invalid severity '$severity': expected info, warning or error" ;;
+  info | success | warning | error) ;;
+  *) die "invalid severity '$severity': expected info, success, warning or error" ;;
 esac
 
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
@@ -104,4 +116,6 @@ printf '%s' "$body" |
   ALERT_SEVERITY="$severity" \
   ALERT_SOURCE="$source_name" \
   ALERT_PROMPT="$prompt_text" \
+  ALERT_ACTION_URL="$action_url" \
+  ALERT_ACTION_LABEL="$action_label" \
   infisical run "${infisical_args[@]}" -- node "$entry"

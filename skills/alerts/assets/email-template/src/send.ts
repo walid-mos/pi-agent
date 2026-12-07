@@ -148,17 +148,22 @@ function buildProps(body: string, logoUrl: string | null): AlertEmailProps {
 	const severity = parseSeverity(process.env.ALERT_SEVERITY)
 	const source = readOptionalNonBlank(process.env.ALERT_SOURCE)
 	const explicitPrompt = readOptionalNonBlank(process.env.ALERT_PROMPT)
+	const actionUrl = parseOptionalHttpsUrl('ALERT_ACTION_URL', process.env.ALERT_ACTION_URL)
+	const actionLabel = readOptionalNonBlank(process.env.ALERT_ACTION_LABEL)
 	const parsed = parseAlertBody(body, explicitPrompt)
 
 	return {
 		subject,
 		severity,
-		introParagraphs: parsed.introParagraphs,
+		introBlocks: parsed.introBlocks,
 		agentPrompt: parsed.agentPrompt,
-		outroParagraphs: parsed.outroParagraphs,
+		outroBlocks: parsed.outroBlocks,
+		previewText: parsed.previewText,
 		source,
 		sentAt: formatTimestamp(new Date()),
 		logoUrl,
+		actionUrl,
+		actionLabel,
 	}
 }
 
