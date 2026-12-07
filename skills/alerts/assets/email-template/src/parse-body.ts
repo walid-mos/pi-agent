@@ -1,12 +1,12 @@
 export type BulletTone = 'success' | 'warning' | 'error' | 'info' | 'neutral'
 
-export type BulletItem = {
+type BulletItem = {
 	readonly tag: string | null
 	readonly tagTone: BulletTone
 	readonly text: string
 }
 
-export type CommandItem = {
+type CommandItem = {
 	readonly label: string
 	readonly command: string
 }
@@ -16,7 +16,7 @@ export type BodyBlock =
 	| { readonly kind: 'bullets'; readonly items: readonly BulletItem[] }
 	| { readonly kind: 'commands'; readonly items: readonly CommandItem[] }
 
-export type ParsedAlertBody = {
+type ParsedAlertBody = {
 	readonly introBlocks: readonly BodyBlock[]
 	readonly agentPrompt: string | null
 	readonly outroBlocks: readonly BodyBlock[]
