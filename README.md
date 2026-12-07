@@ -13,9 +13,10 @@ This repository is public. Third-party packages and private skills live in `~/.c
 
 ## Checks
 
-From the repository root, put Node.js, Git, chezmoi, and Bend with its verdict kernel on `PATH`. Use the
-workflow in `.github/workflows/checks.yml` for the tested tool versions and the email template's
-`package.json` for its pnpm version. Then run:
+From the repository root, put Node.js, Git, chezmoi, and Bend on `PATH`. Bend's verdict check needs the
+matching Lean version on `PATH` or a compiled kernel at `$BENDTT`. Use the workflow in
+`.github/workflows/checks.yml` for the tested tool versions and the email template's `package.json`
+for its pnpm version. Then run:
 
 ```sh
 npm ci --ignore-scripts
@@ -23,7 +24,7 @@ pnpm --dir skills/alerts/assets/email-template install --frozen-lockfile
 npm run check
 ```
 
-This runs the Pi layout checker, portable extension tests, both Bend proofs and generated-file comparisons,
+This runs the Pi layout checker, extension type-check and portable tests, both Bend proofs and generated-file comparisons,
 and the email template's format, lint, type, and build checks. Use `npm test` for a faster extension-only pass
 or `node --test extensions/<name>/<module>.test.ts` to run a single test file.
 

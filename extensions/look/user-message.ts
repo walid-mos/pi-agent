@@ -19,9 +19,8 @@ type Drawn = { width: number; text: string; colors: object; lines: string[] };
 
 /** Replaces how Pi draws a sent message; each session start replaces it again, with that session's theme. */
 export function drawUserMessages(theme: () => Theme): void {
-	const prototype = UserMessageComponent.prototype as unknown as { render(width: number): readonly string[] };
 	const drawn = new WeakMap<object, Drawn>();
-	prototype.render = function (this: UserMessageComponent & Fields, width: number) {
+	UserMessageComponent.prototype.render = function (this: Fields, width: number) {
 		const current = theme();
 		const last = drawn.get(this);
 		if (last && last.width === width && last.text === this.text && last.colors === current.colors) return last.lines;

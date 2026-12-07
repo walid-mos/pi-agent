@@ -7,7 +7,6 @@
 		"noEmit": true,
 		"lib": ["ES2023"],
 		"types": ["node"],
-		"typeRoots": ["./install/releases/1.7.0/node_modules/@types"],
 		"strict": true,
 		"skipLibCheck": true,
 		"forceConsistentCasingInFileNames": true
