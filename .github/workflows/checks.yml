@@ -22,20 +22,23 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: skills/alerts/assets/email-template/package.json
-      - name: Install chezmoi and Bend
+      - name: Install chezmoi, Bend and Lean
         shell: bash
         run: |
           cd "$RUNNER_TEMP"
           curl -fsSL --max-time 120 https://github.com/twpayne/chezmoi/releases/download/v2.74.2/chezmoi_2.74.2_linux_amd64.tar.gz -o chezmoi.tar.gz
           curl -fsSL --max-time 120 https://github.com/bendlang/bend/releases/download/v2.0.40/bend-2.0.40-linux-x64.tar.gz -o bend.tar.gz
+          curl -fsSL --max-time 300 https://github.com/leanprover/lean4/releases/download/v4.34.0/lean-4.34.0-linux.tar.zst -o lean.tar.zst
           sha256sum --check <<'EOF'
           5f2024119a1860f18f2243b892dd43a79f0fefe2ebef9786ee143f4d5fd69ccb  chezmoi.tar.gz
           c9ff8d67bd903fb6ad9a26b43d8a62c01021de82a44d55ce4a3dcd4732113d6b  bend.tar.gz
+          caaa98356098c85dc0fcbbd28e1ec66f39eb6551829972b752ff20e1286b646b  lean.tar.zst
           EOF
           mkdir chezmoi
           tar -xf chezmoi.tar.gz -C chezmoi chezmoi
           tar -xf bend.tar.gz
-          printf '%s\n' "$RUNNER_TEMP/chezmoi" "$RUNNER_TEMP/bend/bin" >> "$GITHUB_PATH"
+          tar --zstd -xf lean.tar.zst
+          printf '%s\n' "$RUNNER_TEMP/chezmoi" "$RUNNER_TEMP/bend/bin" "$RUNNER_TEMP/lean-4.34.0-linux/bin" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
       - run: pnpm --dir skills/alerts/assets/email-template install --frozen-lockfile
       - run: npm run check
