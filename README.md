@@ -20,7 +20,7 @@ it with a key command, so it is never written to a file: `pi-magpie-key MAGPIE_K
 copies it from Infisical and writes that command, on a new machine and after every rotation. Pi caches a key command
 that fails or times out, so that command must not depend on the network.
 
-Edit the router policy in `test/routing/policy.bend` and its contract in `test/routing/laws.bend`. From that directory,
+Edit the router policy in `proofs/routing/policy.bend` and its contract in `proofs/routing/laws.bend`. From that directory,
 regenerate `policy.mjs` with `bend policy.bend -o policy.mjs` and `router.json` with `node render.mjs > router.json`.
 Run `sh check-policy.sh` to verify the laws and generated files. `sh apply.sh` backs up the gateway configuration,
 replaces the managed groups in place and applies the provider context caps declared in `policy.bend`. `sh check-live.sh`

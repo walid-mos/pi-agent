@@ -1,11 +1,11 @@
 ---
 name: magpie
-description: Our rules for changing Magpie routing, groups and model limits - using the Bend policy in ~/.pi/agent/test/routing as the single source of truth, proving every change with Bend before touching the gateway, deploying through apply.sh and checking live traffic for drift. Use when adding, changing, removing or debugging a Magpie routing rule, group, member, fallback, effort, affinity or model context cap, or before editing providers.json or running magpie group or magpie model commands, even for a one-line change. Writing Bend laws and proofs stays with bend; Pi UI and extensions stay with pi-config.
+description: Our rules for changing Magpie routing, groups and model limits - using the Bend policy in ~/.pi/agent/proofs/routing as the single source of truth, proving every change with Bend before touching the gateway, deploying through apply.sh and checking live traffic for drift. Use when adding, changing, removing or debugging a Magpie routing rule, group, member, fallback, effort, affinity or model context cap, or before editing providers.json or running magpie group or magpie model commands, even for a one-line change. Writing Bend laws and proofs stays with bend; Pi UI and extensions stay with pi-config.
 ---
 
 # Magpie: prove routing changes before applying them
 
-The single source of truth for Magpie's router, groups, failover order and provider context caps is `~/.pi/agent/test/routing/policy.bend`, with its contract in `laws.bend` and proofs in `proof.bend`.
+The single source of truth for Magpie's router, groups, failover order and provider context caps is `~/.pi/agent/proofs/routing/policy.bend`, with its contract in `laws.bend` and proofs in `proof.bend`.
 
 ## Change through Bend, never directly on the gateway
 
@@ -15,7 +15,7 @@ The single source of truth for Magpie's router, groups, failover order and provi
 
 ## Workflow
 
-Run every command from `~/.pi/agent/test/routing`:
+Run every command from `~/.pi/agent/proofs/routing`:
 
 ```sh
 bend policy.bend -o policy.mjs
