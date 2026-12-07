@@ -1,0 +1,41 @@
+name: Checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BEND_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: skills/alerts/assets/email-template/package.json
+      - name: Install chezmoi and Bend
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --max-time 120 https://github.com/twpayne/chezmoi/releases/download/v2.74.2/chezmoi_2.74.2_linux_amd64.tar.gz -o chezmoi.tar.gz
+          curl -fsSL --max-time 120 https://github.com/bendlang/bend/releases/download/v2.0.40/bend-2.0.40-linux-x64.tar.gz -o bend.tar.gz
+          sha256sum --check <<'EOF'
+          5f2024119a1860f18f2243b892dd43a79f0fefe2ebef9786ee143f4d5fd69ccb  chezmoi.tar.gz
+          c9ff8d67bd903fb6ad9a26b43d8a62c01021de82a44d55ce4a3dcd4732113d6b  bend.tar.gz
+          EOF
+          mkdir chezmoi
+          tar -xf chezmoi.tar.gz -C chezmoi chezmoi
+          tar -xf bend.tar.gz
+          printf '%s\n' "$RUNNER_TEMP/chezmoi" "$RUNNER_TEMP/bend/bin" >> "$GITHUB_PATH"
+      - run: npm ci --ignore-scripts
+      - run: pnpm --dir skills/alerts/assets/email-template install --frozen-lockfile
+      - run: npm run check

@@ -1,7 +1,6 @@
 # pi-agent
 
-User-level configuration for [Pi](https://github.com/earendil-works/pi), checked out at `~/.pi/agent`. An extension
-with tests runs them with `node --test extensions/<name>/`.
+User-level configuration for [Pi](https://github.com/earendil-works/pi), checked out at `~/.pi/agent`.
 
 `.gitignore` is an allowlist, so that credentials, sessions, the managed install and caches can never be committed.
 
@@ -11,6 +10,27 @@ are recorded in that directory's `.pi-links.json`.
 
 This repository is public. Third-party packages and private skills live in `~/.config/pi` (see its README), which
 `settings.json` loads as one local package, so this repository names none of them.
+
+## Checks
+
+From the repository root, put Node.js, Git, chezmoi, and Bend with its verdict kernel on `PATH`. Use the
+workflow in `.github/workflows/checks.yml` for the tested tool versions and the email template's
+`package.json` for its pnpm version. Then run:
+
+```sh
+npm ci --ignore-scripts
+pnpm --dir skills/alerts/assets/email-template install --frozen-lockfile
+npm run check
+```
+
+This runs the Pi layout checker, portable extension tests, both Bend proofs and generated-file comparisons,
+and the email template's format, lint, type, and build checks. Use `npm test` for a faster extension-only pass
+or `node --test extensions/<name>/<module>.test.ts` to run a single test file.
+
+Run `npm run test:terminal` on a configured Mac to test the transcript through the real Pi terminal. It loads
+this checkout's `look` extension. `skills/pi-config/scripts/capture-screen.sh --help` describes the capture
+settings. The command needs Pi, Python 3, the capture fonts and palette, and a configured default model. It
+opens a generated session without making a model request.
 
 ## Magpie
 

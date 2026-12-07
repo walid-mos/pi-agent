@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const CAPTURE = fileURLToPath(new URL("../../skills/pi-config/scripts/capture-screen.sh", import.meta.url));
+const EXTENSION = fileURLToPath(new URL("./index.ts", import.meta.url));
 /** Tall enough for the fake session to stay on screen with every output open. */
 const ROWS = "200";
 
@@ -44,7 +45,8 @@ const CASES: { name: string; step: string; open: (keyof typeof OUTPUT)[] }[] = [
 test("a click in a frame expands the call clicked", { timeout: 600_000 }, async () => {
 	const dir = await mkdtemp(join(tmpdir(), "look-click-"));
 	const steps = CASES.flatMap((item, index) => ["--step", item.step, "--step", `shot:${join(dir, `${index}.png`)}`]);
-	await promisify(execFile)(CAPTURE, ["--rows", ROWS, "--out", join(dir, "end.png"), ...steps], { timeout: 540_000 });
+	await promisify(execFile)(CAPTURE, ["--rows", ROWS, "--out", join(dir, "end.png"), ...steps,
+		"--", "--no-extensions", "-e", EXTENSION], { timeout: 540_000 });
 	for (const [index, item] of CASES.entries()) {
 		const screen = await readFile(join(dir, `${index}.txt`), "utf8");
 		const open = (Object.keys(OUTPUT) as (keyof typeof OUTPUT)[]).filter((key) => screen.includes(OUTPUT[key]));
