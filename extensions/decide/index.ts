@@ -4,26 +4,16 @@
  * The agent settles a choice, a yes/no check or a rating without spending an LLM turn: picking a tool,
  * sorting items, or a guard before a destructive action. Jev is asked at `group/decide`.
  *
- * Uses the `magpie` provider configured in Pi (models.json for the address, auth.json for the key): the
- * address and key come from Pi's model registry. No other network call, no file read or written, no dependency.
- *
- * Jev API: https://docs.typesafe.ai/api/system-one.md
+ * The request, the gateway and the checks of the reply are in jev.ts.
  */
 
 import { StringEnum } from "@earendil-works/pi-ai";
-import { defineTool, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { type Static, type TSchema, Type } from "typebox";
-import { Value } from "typebox/value";
-
-const PROVIDER = "magpie";
-const MODEL = "group/decide";
-const TIMEOUT_MS = 10_000;
+import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { type Static, Type } from "typebox";
+import { type Answer, askJev, KINDS, type Kind, type Question } from "./jev.ts";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Tool parameters
-
-const KINDS = ["choice", "noul", "score"] as const;
-type Kind = (typeof KINDS)[number];
 
 const Params = Type.Object({
 	// StringEnum emits {type: "string", enum}; Unsafe gives it its static type, which TypeBox cannot infer from it.
@@ -51,26 +41,7 @@ const Params = Type.Object({
 type Params = Static<typeof Params>;
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Jev request and reply
-
-type Question =
-	| { type: "noul"; instructions: string }
-	| { type: "choice"; instructions: string; criteria: Record<string, null> }
-	| { type: "score"; instructions: string; criteria: string[] };
-
-const Probabilities = Type.Record(Type.String(), Type.Number());
-
-/** Answer shape per kind, required fields only. noul carries no confidence and no probabilities. */
-const Answers = {
-	noul: Type.Object({ type: Type.Literal("noul"), noul: Type.Number() }),
-	choice: Type.Object({ type: Type.Literal("choice"), choice: Type.String(), confidence: Type.Number(), probabilities: Probabilities }),
-	score: Type.Object({ type: Type.Literal("score"), score: Type.Number(), confidence: Type.Number(), probabilities: Probabilities }),
-};
-
-type Answer = Static<(typeof Answers)[Kind]>;
-
-/** The envelope; the answer is checked against the schema of the kind that was asked. */
-const Reply = Type.Object({ model: Type.String(), answers: Type.Object({ q: Type.Unknown() }) });
+// Tool result
 
 /** What the tool returns to the agent. */
 type Decision = {
@@ -82,15 +53,6 @@ type Decision = {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Steps
-
-/** `/systemone` endpoint and key of the `magpie` provider: baseUrl from models.json, key from auth.json. */
-async function gateway(ctx: ExtensionContext): Promise<{ url: string; key: string }> {
-	const base = ctx.modelRegistry.getProvider(PROVIDER)?.baseUrl;
-	if (!base) throw new Error(`decide: provider "${PROVIDER}" has no baseUrl in models.json`);
-	const key = await ctx.modelRegistry.getApiKeyForProvider(PROVIDER);
-	if (!key) throw new Error(`decide: provider "${PROVIDER}" has no key in auth.json`);
-	return { url: `${base}/systemone`, key };
-}
 
 function requireOptions(options: string[] | undefined, max: number, error: string): string[] {
 	if (!options || options.length < 2 || options.length > max) throw new Error(error);
@@ -108,21 +70,6 @@ function toQuestion({ kind, question, options }: Params): Question {
 		case "score":
 			return { type: "score", instructions: question, criteria: requireOptions(options, 10, "score needs 2 to 10 levels, lowest first") };
 	}
-}
-
-/** Throws with the first schema error; `at` is where `value` sits in the reply, for the message. */
-function check<T extends TSchema>(schema: T, value: unknown, at: string, text: string): asserts value is Static<T> {
-	const [error] = Value.Errors(schema, value);
-	if (error) throw new Error(`decide: unexpected reply (${at}${error.instancePath} ${error.message}): ${text.slice(0, 300)}`);
-}
-
-/** Parses Jev's reply and checks it answers the kind of question that was asked. */
-function parseReply(text: string, kind: Kind): { model: string; answer: Answer } {
-	const body: unknown = JSON.parse(text);
-	check(Reply, body, "", text);
-	const answer = body.answers.q;
-	check(Answers[kind], answer, "/answers/q", text);
-	return { model: body.model, answer };
 }
 
 /** noul has no confidence from Jev: it is the distance from 0.5, scaled to 0..1 (docs.typesafe.ai/confidence.md). */
@@ -158,18 +105,7 @@ const decideTool = defineTool({
 	parameters: Params,
 
 	async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-		const { url, key } = await gateway(ctx);
-		const q = toQuestion(params);
-		const timeout = AbortSignal.timeout(TIMEOUT_MS);
-		const res = await fetch(url, {
-			method: "POST",
-			headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "User-Agent": "pi-decide" },
-			body: JSON.stringify({ model: MODEL, state: params.state, questions: { q } }),
-			signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-		});
-		const text = await res.text();
-		if (!res.ok) throw new Error(`decide: HTTP ${res.status} ${text.slice(0, 300)}`);
-		const { model, answer } = parseReply(text, params.kind);
+		const { model, answer } = await askJev(ctx, params.state, toQuestion(params), signal);
 		const decision = toDecision(answer, model);
 		return { content: [{ type: "text", text: JSON.stringify(decision) }], details: decision };
 	},
