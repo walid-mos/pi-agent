@@ -1,12 +1,16 @@
 ---
 name: web
-description: Our rules for web work - which tool searches the web, reads a page, acts in a browser and inspects it (web_search, fetch_content, the e2e and chrome MCP servers). Use when searching the web, reading a page, a PDF or a social post (X, Instagram, Threads, TikTok), opening or testing a site in a browser, taking a screenshot, cross-browser QA in Firefox or WebKit, writing an e2e test, reading a page's console, network or performance, logging in to a site, or creating or updating an account the agent owns. Takes precedence over the vendored e2e skill.
+description: Our rules for web work - which tool searches the web, reads a page, acts in a browser and inspects it (web_search, fetch_content, the e2e and chrome MCP servers). Use when searching the web, reading a page, a PDF or a social post (X, Instagram, Threads, TikTok), opening or testing a site in a browser, taking a screenshot, cross-browser QA in Firefox or WebKit, writing an e2e test, reading a page's console, network or performance, logging in to a site, or creating or updating an account the agent owns. Takes precedence over the vendored e2e skill and over the browser steps of the vendored interface skills (`viewport-audit`, `explain-interface`, `break` and the others).
 ---
 
 # Web: search, read, act, inspect
 
 For e2e's own documentation (test API, `agent.act`, debugging), read the vendored `e2e` skill; where it disagrees with
 this one, this one wins.
+
+A vendored skill that drives a browser through agent-browser, Playwright or chrome-devtools-mcp (Jakub Krehel's
+`viewport-audit` and `explain-interface` among them) uses the tools below in their place: an e2e session is the
+browser it asks for, so it never falls back to its mode without screenshots for lack of agent-browser or Playwright.
 
 ## Which tool
 
