@@ -6,8 +6,8 @@ description: Our rules for showing that a change works - running the changed thi
 # Verification: a change is shown working by running it
 
 Green gates say the code is well formed and that the existing tests pass, never that the change does what was
-asked: a feature can be broken with every test green. And new code gets no test (global `AGENTS.md`), so running the
-change is the only proof it has.
+asked: a feature can be broken with every test green. And new code gets no test during implementation (global
+`AGENTS.md`), so running the change is the only proof it has before validation.
 
 ## Run the change
 

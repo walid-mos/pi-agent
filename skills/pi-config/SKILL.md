@@ -51,8 +51,8 @@ scripts/capture-screen.sh --out <scratch>/end.png --step key:ctrl+o --step shot:
 - `--blank` starts without a session: the startup screen, which lists the loaded context, skills and extensions and
   reports theme errors under `[Theme conflicts]` (raise `--rows` when the list is cut).
 - Each PNG has a `.txt` twin with the screen text: search it rather than reading the image for text.
-- Write captures to a scratch directory, never in a repository: they are for looking, not tests, and
-  `~/.pi/agent/AGENTS.md` allows a test only for a known bug.
+- Write captures to a scratch directory, never in a repository: they are visual checks for looking, not automated
+  tests or snapshots (see `tests`).
 
 Read every PNG with your image-reading tool and, for each element you changed, check:
 

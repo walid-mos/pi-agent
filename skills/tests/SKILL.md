@@ -1,13 +1,15 @@
 ---
 name: tests
-description: Our rules for automated tests - how the test of a known bug is written and shown able to fail, what a failing test means (the code moved, the behaviour changed on purpose, it failed before, a regression) and what to do in each case, what to mock in unit tests, and what to do with a flaky test. Use when writing, changing, deleting or reviewing a test, a snapshot or a fixture, when a test fails or passes only some of the time, before changing an expected value, before adding a mock, a retry, a sleep, a longer timeout or a `skip` to a test, and when asked for tests, coverage or TDD, even for a one-line change. Running the suite as a gate stays with `gates`; showing that a change works stays with `verification`.
+description: Our rules for automated tests - when a test may be written, how known-bug regression tests and post-validation behavioural tests with mutation testing are written and checked, what a failing test means (the code moved, the behaviour changed on purpose, it failed before, a regression) and what to do in each case, what to mock in unit tests, and what to do with a flaky test. Use when writing, changing, deleting or reviewing a test, a snapshot or a fixture, running mutation testing, when a test fails or passes only some of the time, before changing an expected value, before adding a mock, a retry, a sleep, a longer timeout or a `skip` to a test, and when asked for tests, coverage or TDD, even for a one-line change. Running the suite as a gate stays with `gates`; showing that a change works stays with `verification`; proving laws over decision logic stays with `bend`.
 ---
 
-# Tests: written for a known bug, and able to fail
+# Tests: for known bugs or validated behaviour, proven able to fail
 
-The global `AGENTS.md` (Harmful events) says when a test may be written: only to keep a known bug from coming back.
-New code gets none, and is shown working by running it, as the `verification` skill says. Asked for tests of new
-code, for coverage or for TDD, say so before writing anything.
+The global `AGENTS.md` (Harmful events) allows new tests in two situations: to keep a known bug from coming back, and
+after a change is validated, as behavioural tests written in a separate pass. While implementing new code, write no
+tests: keep existing tests passing and show the change works by running it (`verification`). Asked for tests alongside
+unvalidated code, for coverage or for TDD, say so before writing anything. Formal laws over critical decision logic
+are proofs, not tests (see `bend`).
 
 ## The test of a known bug
 
@@ -27,6 +29,23 @@ code, for coverage or for TDD, say so before writing anything.
   end-to-end checks.
 - When the bug is one case of a rule that must hold for every input (decoding what was encoded gives it back, a
   balance never goes negative), the test may generate its inputs against that rule.
+
+## Post-validation behavioural tests
+
+New code gets behavioural tests only after it is validated: it has passed real end-to-end verification
+(`verification`) and `phase-review`. Passing phase review is sufficient; user acceptance is not required first.
+
+- **Fresh agent, no implementation context**: the coding agent that implemented the change does not write its tests.
+  A fresh agent starts from the specification, the user-visible contract and the public interface rather than the
+  implementation, so the tests check intended behaviour instead of mirroring the code's own logic (which produces
+  tautological tests).
+- **Test behaviour, not internals**: exercise the public interface with expected values worked out from the
+  specification, following the same rules on expectations and boundary mocks as above. Keep the suite focused on
+  meaningful behaviours and edge cases, not line coverage.
+- **Check with mutation testing**: because these tests are written against working code and never failed before a fix,
+  run mutation testing against the validated code. Review surviving mutants and strengthen assertions when a mutant
+  exposes a gap in the tested behaviour, ignoring only equivalent mutants that cannot change observable behaviour. Use
+  per-test results when checking whether a specific test detects a fault.
 
 ## A failing test
 

@@ -68,9 +68,11 @@ first, and report it.
 
 - **Tautological tests**: a test that cannot fail when the behaviour it names is broken. It asserts what a mock was
   told to return, recomputes the expected value with the implementation's own logic, or only checks that code ran.
-- **Tests without a known bug**: a test is written for one reason, to keep a known bug from coming back: reproduce
-  the bug in a test, see it fail for that reason, then fix the bug. New code gets no test, before or after it is
-  written, for coverage or as a suite. The tests a repository already has stay, and are kept passing.
+- **Tests alongside unvalidated code**: write no new tests while implementing new code, because testing unvalidated
+  code churns and wastes context; keep existing tests passing and show the change works by running it (`verification`).
+  When fixing a known bug, reproduce it in a test, see the test fail for that reason, then fix the bug. Behavioural
+  tests for new code come only after the change passes end-to-end verification and phase review, written by a fresh
+  agent without implementation context and checked with mutation testing. See `tests`.
 - **Simulated evidence**: substituting fake data or services in integration or end-to-end verification without a
   last-resort exception approved by the user, or claiming a substitute proves what it replaces. See `verification`.
 - **Hidden state machines**: behaviour that depends on a state nobody declared, such as a combination of booleans,
