@@ -1,6 +1,6 @@
 ---
 name: frontend
-description: Our rules for front-end work - which design system an interface follows, how it is styled, how a page is structured, what a landing page shows and says, how a form is validated, where UI components come from, how their code enters a project, what draws a diagram or a chart and how a dashboard is built. Use when building, changing or reviewing a user interface - a web page, a component, a layout, styles, a React, Vue, Svelte, HTML or CSS file, a standalone HTML file or an HTML artifact, a landing page, a sign-up or login screen, a pricing page, a call to action, a form or its validation, a dashboard, a prototype, a chart, a graph, a KPI tile, a diagram, a schema, a flowchart, an architecture or data-model view - and before adding a UI component, a UI library or any front-end dependency, even for a one-line change. Emil Kowalski's vendored skills (`emil-design-eng`, `animate`, `pick-ui-library` and the others) cover motion and polish; where one of them disagrees with this skill, this one wins.
+description: Our rules for front-end work - which design system an interface follows, how it is styled, how a page is structured, what a landing page shows and says, how a form is validated, where UI components come from, how their code enters a project, what draws a diagram or a chart and how a dashboard is built. Use when building, changing or reviewing a user interface - a web page, a component, a layout, styles, a React, Vue, Svelte, HTML or CSS file, a standalone HTML file or an HTML artifact, a landing page, a sign-up or login screen, a pricing page, a call to action, a form or its validation, a dashboard, a prototype, a chart, a graph, a KPI tile, a diagram, a schema, a flowchart, an architecture or data-model view - and before adding a UI component, a UI library or any front-end dependency, even for a one-line change. Where a vendored design skill of Emil Kowalski or Jakub Krehel (`emil-design-eng`, `better-ui` and the others) disagrees with this one, this one wins.
 ---
 
 # Frontend: design system, page structure, landing pages, forms, components, diagrams and charts
@@ -61,7 +61,8 @@ Enter to submit and for assistive technology, but it carries `novalidate`; no co
 constraint for the browser to check (`required`, `pattern`, `min`, `max`, `minlength`,
 `maxlength`, `step`), and `setCustomValidity`, `checkValidity` and `reportValidity` are never
 called. `type` (`email`, `tel`, `url`) and `inputmode` stay for the keyboard they bring, and a
-required field says so with `aria-required="true"`.
+required field says so with `aria-required="true"`. This rule wins over `better-accessibility`,
+which marks a required field with native `required`.
 
 Values are checked only by the project's schema validation library, at the layer
 that owns each rule: the form's schema runs in the browser for the reader's feedback, and its
