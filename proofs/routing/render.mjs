@@ -11,6 +11,7 @@ const renderRule = (rule) => {
   const out = { use: `group/${policy.group_id_of(rule.use)}` };
   const effort = pick(rule.effort, { Inherit: null, PinLow: "low" }, "rule effort");
   if (effort) out.useEffort = effort;
+  const notCheckpoint = { field: "last", op: "excludes", value: policy.checkpoint_prefix() };
   switch (rule.cond.$) {
     case "WhenCheckpoint":
       out.where = [{ field: "last", op: "starts", value: policy.checkpoint_prefix() }];
@@ -19,14 +20,19 @@ const renderRule = (rule) => {
       out.compact = true;
       break;
     case "WhenHighEffort":
-      out.where = [{ field: "effort", op: "gte", value: "high" }];
+      out.where = [
+        notCheckpoint,
+        { field: "effort", op: "gte", value: "high" },
+      ];
       break;
     case "WhenIntent":
       out.intent = policy.text_of(rule.cond.intent);
+      out.where = [notCheckpoint];
       break;
     case "WhenGuardedIntent":
       out.intent = policy.text_of(rule.cond.intent);
       out.where = [
+        notCheckpoint,
         { field: "tokens", op: "lt", value: policy.token_limit_value(rule.cond.limit) },
         { field: "message", op: "excludes", value: policy.hc_marker() },
       ];

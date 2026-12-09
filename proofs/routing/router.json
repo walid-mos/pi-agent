@@ -19,38 +19,60 @@
    {
     "use": "group/mini",
     "useEffort": "low",
+    "compact": true
+   },
+   {
+    "use": "group/think",
+    "intent": "Plan before coding (architecture, spec, state machine, steps), or deeply analyze a hard problem: elusive bug (race condition, subtle state/cache issue, fix still failing) or complex trade-off.",
     "where": [
      {
       "field": "last",
-      "op": "starts",
+      "op": "excludes",
       "value": "[Checkpoint request"
      }
     ]
    },
    {
-    "use": "group/mini",
-    "useEffort": "low",
-    "compact": true
-   },
-   {
-    "use": "group/think",
-    "intent": "Plan before coding (architecture, spec, state machine, steps), or deeply analyze a hard problem: elusive bug (race condition, subtle state/cache issue, fix still failing) or complex trade-off."
-   },
-   {
     "use": "group/frontend-build",
-    "intent": "Write or change frontend/UI code (pages, components, styles, CSS, HTML, React/Astro)."
+    "intent": "Write or change frontend/UI code (pages, components, styles, CSS, HTML, React/Astro).",
+    "where": [
+     {
+      "field": "last",
+      "op": "excludes",
+      "value": "[Checkpoint request"
+     }
+    ]
    },
    {
     "use": "group/build",
-    "intent": "Build a complex feature, multi-file refactor, new program, or production architecture/infra, or start/resume a multi-step ticket or handoff."
+    "intent": "Build a complex feature, multi-file refactor, new program, or production architecture/infra, or start/resume a multi-step ticket or handoff.",
+    "where": [
+     {
+      "field": "last",
+      "op": "excludes",
+      "value": "[Checkpoint request"
+     }
+    ]
    },
    {
     "use": "group/review",
-    "intent": "Review or audit existing code, a diff, a pull request, or a branch for bugs, regressions, security issues, or code quality without rewriting it from scratch."
+    "intent": "Review or audit existing code, a diff, a pull request, or a branch for bugs, regressions, security issues, or code quality without rewriting it from scratch.",
+    "where": [
+     {
+      "field": "last",
+      "op": "excludes",
+      "value": "[Checkpoint request"
+     }
+    ]
    },
    {
     "use": "group/think",
     "where": [
+     {
+      "field": "last",
+      "op": "excludes",
+      "value": "[Checkpoint request"
+     },
      {
       "field": "effort",
       "op": "gte",
@@ -62,6 +84,11 @@
     "use": "group/search",
     "intent": "Routine debugging and investigation: inspect logs, errors, stack traces, config, or code paths to find why something fails, trace a flow, or research a routine technical question.",
     "where": [
+     {
+      "field": "last",
+      "op": "excludes",
+      "value": "[Checkpoint request"
+     },
      {
       "field": "tokens",
       "op": "lt",
@@ -79,6 +106,11 @@
     "intent": "Write or change code for a small, self-contained quick fix in known code, or a single operational command (git commit, PR, merge, install/configure tools, edit dotfiles/config) - not starting or resuming a ticket, feature, or handoff.",
     "where": [
      {
+      "field": "last",
+      "op": "excludes",
+      "value": "[Checkpoint request"
+     },
+     {
       "field": "tokens",
       "op": "lt",
       "value": "60000"
@@ -95,6 +127,11 @@
     "useEffort": "low",
     "intent": "A question to answer or information to find, with no code to write and no changes to make: what something means, how code or a tool works, where something is, a status, a fact to look up.",
     "where": [
+     {
+      "field": "last",
+      "op": "excludes",
+      "value": "[Checkpoint request"
+     },
      {
       "field": "tokens",
       "op": "lt",

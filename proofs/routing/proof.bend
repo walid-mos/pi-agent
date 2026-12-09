@@ -2,8 +2,33 @@ import Base
 import ./policy.bend as Policy
 import ./laws.bend as Laws
 
-def Laws.checkpoint_goes_to_mini_at_low(session):
+def Laws.checkpoint_keeps_session(target):
   {==}
+
+def Laws.checkpoint_never_serves_inco(session):
+  match session:
+    case Policy.Fresh{}:
+      {==}
+    case Policy.On{target}:
+      match target:
+        case Policy.Write{}:
+          {==}
+        case Policy.FrontendBuild{}:
+          {==}
+        case Policy.Build{}:
+          {==}
+        case Policy.Think{}:
+          {==}
+        case Policy.Review{}:
+          {==}
+        case Policy.Search{}:
+          {==}
+        case Policy.QuickBuild{}:
+          {==}
+        case Policy.Quick{}:
+          {==}
+        case Policy.Mini{}:
+          {==}
 
 def Laws.compact_goes_to_mini_at_low(session):
   {==}

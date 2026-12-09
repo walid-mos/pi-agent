@@ -105,7 +105,6 @@ def router() -> Router:
     Write{},
     [FrontendBuild{}, Build{}, Think{}, Review{}, Search{}, QuickBuild{}, Quick{}, Mini{}],
     [
-      Rule{WhenCheckpoint{}, Mini{}, PinLow{}},
       Rule{WhenCompact{}, Mini{}, PinLow{}},
       Rule{WhenIntent{Plan{}}, Think{}, Inherit{}},
       Rule{WhenIntent{Frontend{}}, FrontendBuild{}, Inherit{}},

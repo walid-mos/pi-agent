@@ -5,11 +5,16 @@ import ./policy.bend as Policy
 # production logs (the Dec 3 GLM 168k+ affinity trap, mid-turn GLM runaway, DeepSeek compaction costs, <hc> evictions,
 # high-reasoning checkpoints, Inco leaking into Write/Review) while keeping GLM available for debug up to 100k/168k.
 
-# --- Harness checkpoints and compactions go to Mini at low effort, never hitting Inco or burning high reasoning.
+# --- Pi harness checkpoints stay on the session's active group (reusing its warm prompt cache) and never hit Inco;
+# --- other agents' native compactions still route to Mini at low effort.
 
-law checkpoint_goes_to_mini_at_low:
+law checkpoint_keeps_session:
+  for target: Policy.Target
+  {Policy.route(Policy.router(), Policy.Start{Policy.Checkpoint{}, Policy.On{target}}) == Policy.Outcome{target, Policy.Inherit{}} : Policy.Outcome}
+
+law checkpoint_never_serves_inco:
   for session: Policy.Session
-  {Policy.route(Policy.router(), Policy.Start{Policy.Checkpoint{}, session}) == Policy.Outcome{Policy.Mini{}, Policy.PinLow{}} : Policy.Outcome}
+  {Policy.is_inco(Policy.served_model(Policy.router(), Policy.Start{Policy.Checkpoint{}, session})) == False{} : Bool}
 
 law compact_goes_to_mini_at_low:
   for session: Policy.Session
