@@ -9,7 +9,7 @@ const COLOR_MATCH_DELTA_E = 0.02
 // Cap on unmatched-component listings so reports stay readable.
 const ONLY_LIST_LIMIT = 20
 // Fixed role order keeps diff output deterministic across runs.
-const ROLE_ORDER = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'button', 'link', 'input', 'select', 'textarea', 'region']
+const ROLE_ORDER = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'button', 'link', 'input', 'select', 'textarea', 'table', 'row', 'dialog', 'tooltip', 'region']
 
 // sRGB to OKLab conversion constants (Bjorn Ottosson / CSS Color 4).
 const CHANNEL_MAX = 255
@@ -45,7 +45,7 @@ export function extractSpecimen(scope) {
     const SIGNATURE_CHARS = 8 // Fixed-width hex signature.
     const OPTIONS_LIMIT = 30 // Cap extracted <select> options.
     const DEFAULT_ROLE_CAP = 20 // Fallback cap per role.
-    const caps = { heading: 20, button: 30, link: 30, input: 30, select: 10, textarea: 5, region: 60 }
+    const caps = { heading: 20, button: 30, link: 30, input: 30, select: 10, textarea: 5, table: 10, row: 60, dialog: 5, tooltip: 10, region: 60 }
     const styleKeys = [
         'color', 'backgroundColor', 'fontSize', 'fontWeight', 'fontFamily',
         'borderRadius', 'borderWidth', 'borderStyle', 'padding', 'boxShadow',
@@ -60,6 +60,10 @@ export function extractSpecimen(scope) {
         },
         { role: 'select', selector: 'select' },
         { role: 'textarea', selector: 'textarea' },
+        { role: 'table', selector: 'table' },
+        { role: 'row', selector: 'tr, [role="row"]' },
+        { role: 'dialog', selector: 'dialog, [role="dialog"]' },
+        { role: 'tooltip', selector: '[role="tooltip"]' },
         { role: 'region', selector: 'main, section, article, header, footer, nav, aside, form' },
     ]
 
@@ -106,6 +110,8 @@ export function extractSpecimen(scope) {
         const attributes = {}
         for (const name of ['type', 'accept', 'placeholder', 'pattern', 'min', 'max']) {
             const value = element.getAttribute(name)
+            // Explicit type="button" on <button> has no rendering effect and differs purely from React/lint conventions.
+            if (name === 'type' && element.tagName === 'BUTTON' && value === 'button') continue
             if (value !== null && value !== '') attributes[name] = value
         }
         for (const name of ['required', 'disabled', 'multiple', 'readonly']) {
@@ -125,6 +131,11 @@ export function extractSpecimen(scope) {
         const computed = window.getComputedStyle(element)
         const styles = {}
         for (const key of styleKeys) styles[key] = normalize(key, computed.getPropertyValue(cssName(key)))
+        // A 0px border draws nothing regardless of Tailwind preflight border-style: solid vs browser default none.
+        if (/^(?:0(?:px)?\s*)+$/.test(styles.borderWidth || '')) {
+            styles.borderWidth = '0px'
+            styles.borderStyle = 'none'
+        }
         const rect = element.getBoundingClientRect()
         return {
             role,
@@ -260,11 +271,27 @@ function byRole(components) {
     return grouped
 }
 
+function isZeroBorderWidth(value) {
+    return /^(?:0(?:px)?\s*)+$/.test((value || '').trim())
+}
+
+function normalizedStyleValue(styles, property) {
+    if (property === 'borderWidth' && isZeroBorderWidth(styles.borderWidth)) return '0px'
+    if (property === 'borderStyle' && isZeroBorderWidth(styles.borderWidth)) return 'none'
+    return styles[property] ?? ''
+}
+
+function normalizedAttributes(component) {
+    const attrs = { ...(component.attributes || {}) }
+    if (component.role === 'button' && attrs.type === 'button') delete attrs.type
+    return attrs
+}
+
 function deltaFor(implementation, baseline) {
     const styleDeltas = []
     for (const property of Object.keys(implementation.styles)) {
-        const implValue = implementation.styles[property] ?? ''
-        const baseValue = baseline.styles[property] ?? ''
+        const implValue = normalizedStyleValue(implementation.styles, property)
+        const baseValue = normalizedStyleValue(baseline.styles, property)
         if (implValue === baseValue) continue
         const color = compareColors(implValue, baseValue)
         if (color && color.deltaE <= COLOR_MATCH_DELTA_E && color.recolored === baseValue) continue
@@ -279,8 +306,8 @@ function deltaFor(implementation, baseline) {
     const heightDelta = Math.abs(implementation.rect.height - baseline.rect.height)
     const xDelta = Math.abs(implementation.rect.x - baseline.rect.x)
     const yDelta = Math.abs(implementation.rect.y - baseline.rect.y)
-    const implAttrs = JSON.stringify(implementation.attributes)
-    const baseAttrs = JSON.stringify(baseline.attributes)
+    const implAttrs = JSON.stringify(normalizedAttributes(implementation))
+    const baseAttrs = JSON.stringify(normalizedAttributes(baseline))
     return {
         role: implementation.role,
         implementationText: implementation.text,
@@ -379,12 +406,21 @@ function runCli(args) {
         process.stdout.write(`${extractSpecimen.toString()}\n`)
         return 0
     }
-    if (args.length !== 2) {
-        console.error('Usage: node compare-specimens.mjs <implementation.json> <baseline.json>\n       node compare-specimens.mjs --extractor')
+    let allowDocLangMismatch = false
+    const positional = []
+    for (const arg of args) {
+        if (arg === '--allow-doc-lang-mismatch') allowDocLangMismatch = true
+        else if (arg.startsWith('-')) {
+            console.error(`Unknown option: ${arg}`)
+            return 2
+        } else positional.push(arg)
+    }
+    if (positional.length !== 2) {
+        console.error('Usage: node compare-specimens.mjs <implementation.json> <baseline.json> [--allow-doc-lang-mismatch]\n       node compare-specimens.mjs --extractor')
         return 2
     }
-    const impl = readSpecimen(args[0])
-    const base = readSpecimen(args[1])
+    const impl = readSpecimen(positional[0])
+    const base = readSpecimen(positional[1])
     if (impl.file === base.file) {
         throw new Error('Specimen files must differ: comparing a capture to itself cannot prove parity')
     }
@@ -405,7 +441,7 @@ function runCli(args) {
     }
     const implLang = baseLocale(impl.data.lang)
     const baseLang = baseLocale(base.data.lang)
-    if (implLang && baseLang && implLang !== baseLang) {
+    if (!allowDocLangMismatch && implLang && baseLang && implLang !== baseLang) {
         preconditions.push(`Locale mismatch: implementation "${impl.data.lang}" vs baseline "${base.data.lang}"`)
     }
 
