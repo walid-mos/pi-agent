@@ -18,8 +18,47 @@ import { CHARS_PER_TOKEN, clip, contentText } from "./entries.ts";
 const STUB_MARK = "[pruned ";
 /** Errors are worth more than other output: one is stubbed only when it is very long. */
 const PRUNE_MIN_ERROR_CHARS = 4_000;
+const PROTECTED_BASENAMES = new Set(["SKILL.md", "AGENTS.md", "CLAUDE.md", "DESIGN.md", "manifest.md"]);
 
-export type PruneBatch = { drafts: ContextEditEntryDraft[]; savedTokens: number };
+export type PruneBatch = { drafts: ContextEditEntryDraft[]; savedTokens: number; prunedPaths: string[] };
+
+/**
+ * Instruction, design-system, template, and acceptance-manifest files whose latest read stays verbatim in context so
+ * pruning never strips active rules mid-task.
+ */
+export function isProtectedReadPath(filePath: string): boolean {
+	const normalized = filePath.replace(/\\/g, "/").replace(/^@/, "");
+	const base = normalized.slice(normalized.lastIndexOf("/") + 1);
+	if (PROTECTED_BASENAMES.has(base)) return true;
+	if (normalized.includes("/references/") && normalized.endsWith(".md")) return true;
+	if (normalized.includes("/templates/") && normalized.endsWith(".html")) return true;
+	return false;
+}
+
+type ToolCallMeta = { name: string; path?: string; sliceKey?: string };
+
+function readToolCalls(projection: SessionProjection): Map<string, ToolCallMeta> {
+	const calls = new Map<string, ToolCallMeta>();
+	for (const { messages } of projection.entries) {
+		for (const message of messages) {
+			const record = message as unknown as { role: string; content?: unknown };
+			if (record.role !== "assistant" || !Array.isArray(record.content)) continue;
+			for (const block of record.content as { type?: string; id?: string; name?: string; arguments?: Record<string, unknown> }[]) {
+				if (block.type !== "toolCall" || !block.id || !block.name) continue;
+				const path = typeof block.arguments?.path === "string" ? block.arguments.path : undefined;
+				const offset = typeof block.arguments?.offset === "number" ? block.arguments.offset : 0;
+				const limit = typeof block.arguments?.limit === "number" ? block.arguments.limit : "";
+				const normalized = path ? path.replace(/\\/g, "/").replace(/^@/, "") : undefined;
+				calls.set(block.id, {
+					name: block.name,
+					path: normalized,
+					sliceKey: normalized ? `${normalized}#${offset}:${limit}` : undefined,
+				});
+			}
+		}
+	}
+	return calls;
+}
 
 /** Index of the first projected entry inside the recent context that pruning never touches. */
 function tailIndex(projection: SessionProjection, tailTokens: number): number {
@@ -35,12 +74,32 @@ function tailIndex(projection: SessionProjection, tailTokens: number): number {
 /** Stubs the long tool results from the projected entry `from` up to the recent context of `tailTokens`. */
 export function pruneBatch(projection: SessionProjection, tailTokens: number, from = 0): PruneBatch {
 	const drafts: ContextEditEntryDraft[] = [];
+	const prunedPaths = new Set<string>();
 	let savedChars = 0;
-	const end = tailIndex(projection, tailTokens);
-	for (const { sourceEntry, messages } of projection.entries.slice(from, end)) {
+	const calls = readToolCalls(projection);
+
+	// Keep the latest non-error read of every protected instruction/template/manifest slice intact across pruning.
+	const latestProtectedIndex = new Map<string, number>();
+	for (let index = 0; index < projection.entries.length; index++) {
+		const { sourceEntry, messages } = projection.entries[index];
 		if (sourceEntry.type !== "message" || messages.length !== 1) continue;
-		const message = messages[0] as unknown as { role: string; toolName?: string; isError?: boolean; content: unknown };
+		const message = messages[0] as unknown as { role: string; toolCallId?: string; toolName?: string; isError?: boolean; content: unknown };
+		if (message.role !== "toolResult" || message.isError || message.toolName !== "read") continue;
+		if (contentText(message.content).startsWith(STUB_MARK)) continue;
+		const meta = message.toolCallId ? calls.get(message.toolCallId) : undefined;
+		if (meta?.path && meta.sliceKey && isProtectedReadPath(meta.path)) {
+			latestProtectedIndex.set(meta.sliceKey, index);
+		}
+	}
+
+	const end = tailIndex(projection, tailTokens);
+	for (let index = from; index < end; index++) {
+		const { sourceEntry, messages } = projection.entries[index];
+		if (sourceEntry.type !== "message" || messages.length !== 1) continue;
+		const message = messages[0] as unknown as { role: string; toolCallId?: string; toolName?: string; isError?: boolean; content: unknown };
 		if (message.role !== "toolResult") continue;
+		const meta = message.toolCallId ? calls.get(message.toolCallId) : undefined;
+		if (meta?.sliceKey && latestProtectedIndex.get(meta.sliceKey) === index) continue;
 		const text = contentText(message.content);
 		if (text.startsWith(STUB_MARK)) continue;
 		const hasImage = Array.isArray(message.content) && message.content.some((block: { type: string }) => block.type === "image");
@@ -49,7 +108,8 @@ export function pruneBatch(projection: SessionProjection, tailTokens: number, fr
 		const firstLine = text.split("\n").find((line) => line.trim()) ?? "";
 		const stub = `${STUB_MARK}${message.toolName ?? "tool"} result: ${text.length} chars${message.isError ? ", error" : ""}${hasImage ? ", with images" : ""}. First line: ${clip(firstLine, 160)} · history_read entry=${sourceEntry.id}]`;
 		drafts.push({ type: "context_edit", targetId: sourceEntry.id, replacement: { content: [{ type: "text", text: stub }] } });
+		if (meta?.path) prunedPaths.add(meta.path);
 		savedChars += text.length - stub.length;
 	}
-	return { drafts, savedTokens: Math.max(0, Math.round(savedChars / CHARS_PER_TOKEN)) };
+	return { drafts, savedTokens: Math.max(0, Math.round(savedChars / CHARS_PER_TOKEN)), prunedPaths: [...prunedPaths] };
 }

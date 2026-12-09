@@ -7,6 +7,7 @@
  */
 
 import { CHARS_PER_TOKEN, clip, type Item, shortTime, type ToolCall } from "./entries.ts";
+import { isProtectedReadPath } from "./prune.ts";
 
 /** Tools whose path argument is a file read, and tools whose path argument is a file changed. */
 const READ_TOOLS = new Set(["read"]);
@@ -108,7 +109,7 @@ export function renderLedger(items: readonly Item[], ledgerTokens: number, repos
 	const facts = factsOf(items);
 
 	// The newest request may take half of the user budget; older ones fill what is left.
-	const userBudget = budget * 0.5;
+	const userBudget = budget * 0.45;
 	const users = [...facts.users].reverse().map((user, index) => {
 		const cap = index === 0 ? userBudget / 2 : Math.min(4_000, userBudget / 4);
 		const text = user.text.length > cap ? `${clip(user.text, cap)} (history_read entry=${user.entryId})` : user.text.trim();
@@ -119,21 +120,29 @@ export function renderLedger(items: readonly Item[], ledgerTokens: number, repos
 		.map((command) => `- \`${clip(command.command, 300)}\` → exit ${command.exitCode ?? "?"} [${command.entryId}]`);
 	const errors = [...facts.errors].reverse().map((error) => `- [${error.entryId}] ${error.text}`);
 	const modified = [...facts.modified].reverse();
-	const read = [...facts.read].reverse().filter((path) => !facts.modified.includes(path));
+	const instructionSet: string[] = [];
+	for (const path of [...facts.read, ...facts.modified]) {
+		if (isProtectedReadPath(path)) touch(instructionSet, path);
+	}
+	const instructions = [...instructionSet].reverse().map((path) => `- ${path}`);
+	const read = [...facts.read].reverse().filter((path) => !facts.modified.includes(path) && !isProtectedReadPath(path));
 
 	const sections = [
 		"## User messages (verbatim, newest first)",
 		...(users.length ? within(users, userBudget, (n) => `(${n} older user messages left out; history_search finds them)`) : ["(none)"]),
 		"",
+		"## Active instructions & templates (loaded in this session; re-read before deviating or claiming compliance)",
+		...(instructions.length ? within(instructions, budget * 0.08, (n) => `(${n} older instruction/template files left out)`) : ["(none)"]),
+		"",
 		"## Files",
-		`Changed (newest first; re-read one before editing it again): ${within(modified, budget * 0.05, (n) => `+${n} more`).join(", ") || "(none)"}`,
+		`Changed (newest first; re-read one before editing it again): ${within(modified, budget * 0.06, (n) => `+${n} more`).join(", ") || "(none)"}`,
 		`Read: ${within(read, budget * 0.05, (n) => `+${n} more`).join(", ") || "(none)"}`,
 		"",
 		"## Commands (newest first)",
-		...(commands.length ? within(commands, budget * 0.2, (n) => `(${n} older commands left out)`) : ["(none)"]),
+		...(commands.length ? within(commands, budget * 0.18, (n) => `(${n} older commands left out)`) : ["(none)"]),
 		"",
 		"## Errors (newest first, exact text)",
-		...(errors.length ? within(errors, budget * 0.18, (n) => `(${n} older errors left out)`) : ["(none)"]),
+		...(errors.length ? within(errors, budget * 0.16, (n) => `(${n} older errors left out)`) : ["(none)"]),
 		"",
 		"## Repository at checkpoint time",
 		repository,

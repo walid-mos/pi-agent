@@ -13,26 +13,36 @@
  */
 
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type {
-	CompactionResult,
-	ExtensionAPI,
-	ExtensionContext,
-	SessionBeforeCompactEvent,
-	SessionBeforeCompactResult,
-	SessionBoundaryDraft,
-	SessionEntry,
-	SessionProjection,
-	TurnEndEvent,
-	TurnEndEventResult,
+import {
+	type CompactionResult,
+	type ExtensionAPI,
+	type ExtensionContext,
+	type SessionBeforeCompactEvent,
+	type SessionBeforeCompactResult,
+	type SessionBoundaryDraft,
+	type SessionEntry,
+	type SessionProjection,
+	type TurnEndEvent,
+	type TurnEndEventResult,
+	estimateTokens,
 } from "@earendil-works/pi-coding-agent";
 
 import heldPolicy from "../../proofs/checkpoint/policy.mjs";
 import { type Checkpoint, CheckpointError, buildCheckpoint, stillApplies, tokensAfter, tooLittleToReplace } from "./checkpoint.ts";
 import { formatTokens, piReserveTokens, readSettings, type Settings, type Thresholds, thresholdsFor } from "./config.ts";
+import { itemsOf, textTokens } from "./entries.ts";
 import { pruneBatch } from "./prune.ts";
 
 export const ENTRY_TYPE = "checkpoint";
 const MAX_FAILURES = 3;
+/** Maximum prune batches between compactions before escalating directly to a checkpoint. */
+const MAX_PRUNES_BEFORE_COMPACT = 2;
+/** Re-reads of pruned entries or pruned files since the last prune batch that signal a thrash loop. */
+const THRASH_REREAD_COUNT = 3;
+/** Share of token growth since the last prune attributable to re-reads that triggers immediate escalation. */
+const THRASH_TOKEN_SHARE = 0.3;
+/** Provider usage below this when projected context is non-trivial indicates a placeholder (e.g. totalTokens=1). */
+const MIN_VALID_USAGE_TOKENS = 100;
 
 type Outcome = { ok: true; checkpoint: Checkpoint } | { ok: false; error: string };
 type Job = { done: Promise<Outcome>; abort: AbortController };
@@ -47,13 +57,21 @@ export type Phase =
 
 /** Custom entries this extension appends to the branch. */
 export type MachineRecord =
-	| { kind: "prune"; tokensAfter: number }
+	| { kind: "prune"; tokensAfter: number; prunedPaths?: string[] }
 	| { kind: "failure"; error: string }
 	| { kind: "resume" }
 	| { kind: "ceiling"; tokens: number | null };
 
 /** What the branch says about this extension, read from its custom entries. */
-type Persisted = { failures: number; lastError?: string; tokensAfterPrune?: number; sessionCeiling?: number };
+type Persisted = {
+	failures: number;
+	lastError?: string;
+	tokensAfterPrune?: number;
+	pruneCount: number;
+	lastPruneIndex?: number;
+	prunedPaths: Set<string>;
+	sessionCeiling?: number;
+};
 
 /** Footer text per phase; nothing while the context simply grows. */
 const STATUS: { [K in Phase["kind"]]: string | undefined } = {
@@ -74,16 +92,16 @@ function recordOf(entry: SessionEntry): MachineRecord | undefined {
 }
 
 export function readPersisted(branch: readonly SessionEntry[]): Persisted {
-	const state: Persisted = { failures: 0 };
+	const state: Persisted = { failures: 0, pruneCount: 0, prunedPaths: new Set() };
 	let ceilingSeen = false;
 	let failuresClosed = false;
-	let pruneSeen = false;
+	let pruneClosed = false;
 	for (let index = branch.length - 1; index >= 0; index--) {
 		const entry = branch[index];
 		// A committed compaction or a resume ends a run of failures; a compaction also resets pruning's baseline.
 		if (entry.type === "compaction") {
 			failuresClosed = true;
-			pruneSeen = true;
+			pruneClosed = true;
 		}
 		const record = recordOf(entry);
 		if (!record) continue;
@@ -92,9 +110,13 @@ export function readPersisted(branch: readonly SessionEntry[]): Persisted {
 			state.failures++;
 			state.lastError ??= record.error;
 		}
-		if (record.kind === "prune" && !pruneSeen) {
-			state.tokensAfterPrune = record.tokensAfter;
-			pruneSeen = true;
+		if (record.kind === "prune" && !pruneClosed) {
+			if (state.tokensAfterPrune === undefined) {
+				state.tokensAfterPrune = record.tokensAfter;
+				state.lastPruneIndex = index;
+			}
+			state.pruneCount++;
+			for (const path of record.prunedPaths ?? []) state.prunedPaths.add(path);
 		}
 		if (record.kind === "ceiling" && !ceilingSeen) {
 			state.sessionCeiling = record.tokens ?? undefined;
@@ -104,13 +126,55 @@ export function readPersisted(branch: readonly SessionEntry[]): Persisted {
 	return state;
 }
 
+/** Detects prune-reread thrash: repeated history_read calls or re-reads of pruned files since the latest prune batch. */
+function isPruneThrashing(branch: readonly SessionEntry[], persisted: Persisted, tokens: number, baseline: number | undefined): boolean {
+	if (persisted.lastPruneIndex === undefined) return false;
+	const recentItems = itemsOf(branch.slice(persisted.lastPruneIndex + 1));
+	const trackedCalls = new Set<string>();
+	let rereadCount = 0;
+	let rereadTokens = 0;
+	for (const item of recentItems) {
+		if (item.kind === "assistant") {
+			for (const call of item.calls) {
+				if (call.name === "history_read") {
+					trackedCalls.add(call.id);
+					rereadCount++;
+				} else if (call.name === "read" && typeof call.args.path === "string") {
+					const normalized = call.args.path.replace(/\\/g, "/").replace(/^@/, "");
+					if (persisted.prunedPaths.has(normalized)) {
+						trackedCalls.add(call.id);
+						rereadCount++;
+					}
+				}
+			}
+		} else if (item.kind === "result" && trackedCalls.has(item.callId)) {
+			rereadTokens += textTokens(item.text);
+		}
+	}
+	if (rereadCount >= THRASH_REREAD_COUNT) return true;
+	const growth = baseline === undefined ? 0 : Math.max(0, tokens - baseline);
+	return growth > 0 && rereadTokens >= growth * THRASH_TOKEN_SHARE;
+}
+
+function estimateProjectionTokens(projection: SessionProjection): number {
+	let total = 0;
+	for (const message of projection.messages) total += estimateTokens(message);
+	return total;
+}
+
 export class Machine {
 	private phase: Phase = { kind: "growing" };
 	private idleTimer: NodeJS.Timeout | undefined;
 	private settings: Settings | undefined;
 	private ui: ExtensionContext["ui"] | undefined;
+	private pendingPruneBaseline = false;
+	private actualTokensAfterPrune: number | undefined;
 
-	constructor(private readonly pi: ExtensionAPI) {}
+	private readonly pi: ExtensionAPI;
+
+	constructor(pi: ExtensionAPI) {
+		this.pi = pi;
+	}
 
 	// ---- reading --------------------------------------------------------------------------------------------------
 
@@ -139,6 +203,8 @@ export class Machine {
 	restore(ctx: ExtensionContext): void {
 		this.ui = ctx.ui;
 		this.clearIdleTimer();
+		this.pendingPruneBaseline = false;
+		this.actualTokensAfterPrune = undefined;
 		const read = readSettings();
 		if (!read.ok) {
 			this.settings = undefined;
@@ -153,6 +219,8 @@ export class Machine {
 
 	shutdown(): void {
 		this.clearIdleTimer();
+		this.pendingPruneBaseline = false;
+		this.actualTokensAfterPrune = undefined;
 		this.to({ kind: "growing" });
 	}
 
@@ -187,10 +255,19 @@ export class Machine {
 
 	/** turn_end: prune, start the background checkpoint, commit the one that is ready, or force one at the ceiling. */
 	async onTurnEnd(event: TurnEndEvent, ctx: ExtensionContext): Promise<TurnEndEventResult | undefined> {
-		const tokens = ctx.getContextUsage()?.tokens;
+		const rawTokens = ctx.getContextUsage()?.tokens;
 		const thresholds = this.thresholds(ctx);
-		if (tokens === null || tokens === undefined || !thresholds || !ctx.model) return undefined;
+		if (rawTokens === null || rawTokens === undefined || !thresholds || !ctx.model) return undefined;
 		if (event.outcome !== "completed") return undefined;
+
+		let tokens = rawTokens;
+		if (rawTokens < MIN_VALID_USAGE_TOKENS) {
+			const estimated = estimateProjectionTokens(ctx.sessionManager.buildSessionProjection());
+			if (estimated >= 500) tokens = estimated;
+		} else if (this.pendingPruneBaseline) {
+			this.actualTokensAfterPrune = rawTokens;
+			this.pendingPruneBaseline = false;
+		}
 
 		// A ready checkpoint is committed at the first turn end: what is added while it waits stays verbatim after it,
 		// unpruned, and every request until then resends the context it replaces. One still being written is not waited for.
@@ -206,12 +283,16 @@ export class Machine {
 			if (checkpoint) return this.commit(event, ctx, checkpoint, tokens, thresholds, held?.applyEarly);
 			// No checkpoint at the ceiling: pruning is what can still make room. No new checkpoint is started on this
 			// same context, which would only repeat the one that just failed or found too little.
-			return this.pruneIfDue(event, ctx, tokens, thresholds);
+			return this.applyPruneBatch(event, ctx, tokens, thresholds);
 		}
 
 		if (this.phase.kind !== "growing" && this.phase.kind !== "halted") return undefined;
-		const pruned = this.pruneIfDue(event, ctx, tokens, thresholds);
-		if (pruned) return pruned;
+		const pruneOutcome = this.pruneOrEscalate(event, ctx, tokens, thresholds);
+		if (pruneOutcome.kind === "pruned") return pruneOutcome.result;
+		if (pruneOutcome.kind === "escalated") {
+			this.startJob(ctx, thresholds, "background");
+			return undefined;
+		}
 		// A background checkpoint is due only once it would free at least a pruning step (checked by code, no model call).
 		if (
 			this.phase.kind === "growing" &&
@@ -227,51 +308,75 @@ export class Machine {
 	 * Commits a checkpoint at this turn end: the run goes on, and its next request starts from the checkpoint.
 	 * The span it keeps was sized when it was written and has grown since, so the long tool results in it that are
 	 * older than the verbatim tail are stubbed in the same commit: the checkpoint breaks the prompt cache here anyway.
+	 * Deferred tools loaded via tool_search stay active so schema cache and provider tool registries remain intact.
 	 */
 	private commit(event: TurnEndEvent, ctx: ExtensionContext, checkpoint: Checkpoint, tokens: number, thresholds: Thresholds, reason: string | undefined): TurnEndEventResult {
 		const projection = ctx.sessionManager.buildSessionProjection();
 		const cut = projection.entries.findIndex((entry) => entry.sourceEntry.id === checkpoint.firstKeptEntryId);
-		const batch = cut < 0 ? { drafts: [], savedTokens: 0 } : pruneBatch(projection, thresholds.tail, cut);
-		const unloaded = cut < 0 ? [] : this.unloadUnusedTools(projection, cut);
+		const batch = cut < 0 ? { drafts: [], savedTokens: 0, prunedPaths: [] } : pruneBatch(projection, thresholds.tail, cut);
+		this.pendingPruneBaseline = false;
+		this.actualTokensAfterPrune = undefined;
 		this.to({ kind: "growing" });
 		const after = tokensAfter(checkpoint, projection, tokens, batch.savedTokens);
 		const chunks = checkpoint.details.chunks.length;
 		ctx.ui.notify(
-			`Checkpoint applied${reason ? ` (${reason})` : ""}: ${formatTokens(tokens)} → ${after === undefined ? "a size not estimated" : `about ${formatTokens(after)}`} tokens, ${chunks} chunk${chunks === 1 ? "" : "s"} indexed, ${batch.drafts.length} kept tool result${batch.drafts.length === 1 ? "" : "s"} stubbed${unloaded.length > 0 ? `, ${unloaded.length} unused tool${unloaded.length === 1 ? "" : "s"} unloaded (tool_search loads them back)` : ""}.`,
+			`Checkpoint applied${reason ? ` (${reason})` : ""}: ${formatTokens(tokens)} → ${after === undefined ? "a size not estimated" : `about ${formatTokens(after)}`} tokens, ${chunks} chunk${chunks === 1 ? "" : "s"} indexed, ${batch.drafts.length} kept tool result${batch.drafts.length === 1 ? "" : "s"} stubbed.`,
 			"info",
 		);
 		return { entries: [...event.entries, ...batch.drafts, this.compactionDraft(checkpoint)] };
 	}
 
-	/**
-	 * Unloads the tools tool_search loaded that no call in the kept context uses: a loaded tool is declared on every
-	 * request until the session ends, and tool_search loads it back when it is needed again.
-	 */
-	private unloadUnusedTools(projection: SessionProjection, cut: number): string[] {
-		const used = new Set<string>();
-		for (const entry of projection.entries.slice(cut)) {
-			for (const message of entry.messages) {
-				if (message.role !== "assistant") continue;
-				for (const block of message.content) if (block.type === "toolCall") used.add(block.name);
+	private pruneOrEscalate(
+		event: TurnEndEvent,
+		ctx: ExtensionContext,
+		tokens: number,
+		thresholds: Thresholds,
+	): { kind: "skip" } | { kind: "escalated" } | { kind: "pruned"; result: TurnEndEventResult } {
+		if (this.phase.kind !== "growing" && this.phase.kind !== "halted") return { kind: "skip" };
+		const branch = ctx.sessionManager.getBranch();
+		const persisted = readPersisted(branch);
+		const baseline = this.actualTokensAfterPrune ?? persisted.tokensAfterPrune;
+		const due = tokens >= thresholds.prune && (baseline === undefined || tokens - baseline >= thresholds.pruneStep);
+		const thrashing = isPruneThrashing(branch, persisted, tokens, baseline);
+		const action = heldPolicy.decide_prune(due, this.phase.kind === "halted", persisted.pruneCount, thrashing, MAX_PRUNES_BEFORE_COMPACT);
+		switch (action.$) {
+			case "Skip":
+				return { kind: "skip" };
+			case "Compact": {
+				const projection = ctx.sessionManager.buildSessionProjection();
+				if (!tooLittleToReplace(projection, thresholds)) {
+					ctx.ui.notify(
+						thrashing
+							? "Prune-reread loop detected: starting background checkpoint instead of pruning again."
+							: `Reached ${MAX_PRUNES_BEFORE_COMPACT} prune batches since last checkpoint: starting background checkpoint.`,
+						"info",
+					);
+					return { kind: "escalated" };
+				}
+				const result = this.applyPruneBatch(event, ctx, tokens, thresholds);
+				return result ? { kind: "pruned", result } : { kind: "skip" };
+			}
+			case "Prune": {
+				const result = this.applyPruneBatch(event, ctx, tokens, thresholds);
+				return result ? { kind: "pruned", result } : { kind: "skip" };
+			}
+			default: {
+				const unhandled: never = action;
+				throw new Error(`Unexpected prune policy action: ${JSON.stringify(unhandled)}`);
 			}
 		}
-		const deferred = new Set(this.pi.getAllTools().filter((tool) => tool.exposure === "deferred").map((tool) => tool.name));
-		const active = this.pi.getActiveTools();
-		const unused = active.filter((name) => deferred.has(name) && !used.has(name));
-		if (unused.length > 0) this.pi.setActiveTools(active.filter((name) => !unused.includes(name)));
-		return unused;
 	}
 
-	private pruneIfDue(event: TurnEndEvent, ctx: ExtensionContext, tokens: number, thresholds: Thresholds): TurnEndEventResult | undefined {
-		if (this.phase.kind !== "growing" && this.phase.kind !== "halted") return undefined;
-		const persisted = readPersisted(ctx.sessionManager.getBranch());
-		const due =
-			tokens >= thresholds.prune &&
-			(persisted.tokensAfterPrune === undefined || tokens - persisted.tokensAfterPrune >= thresholds.pruneStep);
-		if (!due) return undefined;
+	private applyPruneBatch(event: TurnEndEvent, ctx: ExtensionContext, tokens: number, thresholds: Thresholds): TurnEndEventResult | undefined {
 		const batch = pruneBatch(ctx.sessionManager.buildSessionProjection(), thresholds.unpruned);
 		if (batch.drafts.length === 0) return undefined;
-		const record: MachineRecord = { kind: "prune", tokensAfter: tokens - batch.savedTokens };
+		this.pendingPruneBaseline = true;
+		this.actualTokensAfterPrune = undefined;
+		const record: MachineRecord = {
+			kind: "prune",
+			tokensAfter: tokens - batch.savedTokens,
+			...(batch.prunedPaths.length > 0 ? { prunedPaths: batch.prunedPaths } : {}),
+		};
 		// The checkpoint, if due, starts at the next turn end: its request then reuses the pruned prefix that the next
 		// real request has just cached.
 		return { entries: [...event.entries, ...batch.drafts, { type: "custom", customType: ENTRY_TYPE, data: record }] };
@@ -302,6 +407,8 @@ export class Machine {
 
 	/** session_compact: a checkpoint (or anything else) was committed through Pi's compaction. */
 	onCompacted(): void {
+		this.pendingPruneBaseline = false;
+		this.actualTokensAfterPrune = undefined;
 		this.to({ kind: "growing" });
 	}
 

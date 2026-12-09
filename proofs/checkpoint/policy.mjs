@@ -199,7 +199,33 @@ function $accept(_current_0, _overflow_0, _known_size_0, _after_0, _limit_0) {
     return false;
   }
 }
+
+function $prune_or_compact(_thrashing_0, _under_limit_0) {
+  if (!_thrashing_0) {
+    if (_under_limit_0) {
+      return {$: "Prune"};
+    } else {
+      return {$: "Compact"};
+    }
+  } else {
+    return {$: "Compact"};
+  }
+}
+
+function $decide_prune(_due_0, _halted_0, _prune_count_0, _thrashing_0, _max_prunes_0) {
+  if (!_due_0) {
+    return {$: "Skip"};
+  } else {
+    if (_halted_0) {
+      return {$: "Prune"};
+    } else {
+      return $prune_or_compact(_thrashing_0, (_prune_count_0 < _max_prunes_0));
+    }
+  }
+}
 export default {
   "fits": run_lib((a0,a1) => run_loop($fits(nat_in(a0),nat_in(a1))), 2),
   "accept": run_lib((a0,a1,a2,a3,a4) => run_loop($accept(a0,a1,a2,nat_in(a3),nat_in(a4))), 5),
+  "prune_or_compact": run_lib((a0,a1) => run_loop($prune_or_compact(a0,a1)), 2),
+  "decide_prune": run_lib((a0,a1,a2,a3,a4) => run_loop($decide_prune(a0,a1,nat_in(a2),a3,nat_in(a4))), 5),
 };
