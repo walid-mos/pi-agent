@@ -17,13 +17,21 @@ const SHELL_TOOLS = new Set(["bash"]);
 type Command = { entryId: string; command: string; exitCode: number | undefined; tail: string };
 type ErrorLine = { entryId: string; text: string };
 
+type UserItem = Extract<Item, { kind: "user" }>;
+
 type Facts = {
-	users: Extract<Item, { kind: "user" }>[];
+	users: UserItem[];
+	agentMessages: UserItem[];
 	read: string[];
 	modified: string[];
 	commands: Command[];
 	errors: ErrorLine[];
 };
+
+/** Herdr worker notifications and relays arrive as user-role messages wrapped in `<hc>` tags. */
+function isAgentRelay(text: string): boolean {
+	return /^<hc(?:\s|>)/.test(text.trimStart());
+}
 
 function exitCodeOf(text: string): number | undefined {
 	const match = text.match(/Command exited with code (\d+)/);
@@ -48,11 +56,12 @@ function touch(list: string[], value: string): void {
 
 function factsOf(items: readonly Item[]): Facts {
 	const calls = new Map<string, ToolCall>();
-	const facts: Facts = { users: [], read: [], modified: [], commands: [], errors: [] };
+	const facts: Facts = { users: [], agentMessages: [], read: [], modified: [], commands: [], errors: [] };
 	for (const item of items) {
 		switch (item.kind) {
 			case "user":
-				facts.users.push(item);
+				if (isAgentRelay(item.text)) facts.agentMessages.push(item);
+				else facts.users.push(item);
 				break;
 			case "assistant":
 				for (const call of item.calls) calls.set(call.id, call);
@@ -108,13 +117,16 @@ export function renderLedger(items: readonly Item[], ledgerTokens: number, repos
 	const budget = ledgerTokens * CHARS_PER_TOKEN;
 	const facts = factsOf(items);
 
-	// The newest request may take half of the user budget; older ones fill what is left.
-	const userBudget = budget * 0.45;
+	// Human prompts keep verbatim priority; Herdr agent relays get a small clipped section so they never evict the user.
+	const userBudget = budget * 0.4;
 	const users = [...facts.users].reverse().map((user, index) => {
 		const cap = index === 0 ? userBudget / 2 : Math.min(4_000, userBudget / 4);
 		const text = user.text.length > cap ? `${clip(user.text, cap)} (history_read entry=${user.entryId})` : user.text.trim();
 		return `[${user.entryId} · ${shortTime(user.time)}]\n${text}`;
 	});
+	const agentMessages = [...facts.agentMessages]
+		.reverse()
+		.map((msg) => `- [${msg.entryId} · ${shortTime(msg.time)}] ${clip(msg.text.replace(/\s+/g, " ").trim(), 240)}`);
 	const commands = [...facts.commands]
 		.reverse()
 		.map((command) => `- \`${clip(command.command, 300)}\` → exit ${command.exitCode ?? "?"} [${command.entryId}]`);
@@ -130,6 +142,13 @@ export function renderLedger(items: readonly Item[], ledgerTokens: number, repos
 	const sections = [
 		"## User messages (verbatim, newest first)",
 		...(users.length ? within(users, userBudget, (n) => `(${n} older user messages left out; history_search finds them)`) : ["(none)"]),
+		...(agentMessages.length
+			? [
+					"",
+					"## Agent messages (newest first, clipped; history_read finds originals)",
+					...within(agentMessages, budget * 0.08, (n) => `(${n} older agent messages left out; history_search finds them)`),
+				]
+			: []),
 		"",
 		"## Active instructions & templates (loaded in this session; re-read before deviating or claiming compliance)",
 		...(instructions.length ? within(instructions, budget * 0.08, (n) => `(${n} older instruction/template files left out)`) : ["(none)"]),
@@ -139,10 +158,10 @@ export function renderLedger(items: readonly Item[], ledgerTokens: number, repos
 		`Read: ${within(read, budget * 0.05, (n) => `+${n} more`).join(", ") || "(none)"}`,
 		"",
 		"## Commands (newest first)",
-		...(commands.length ? within(commands, budget * 0.18, (n) => `(${n} older commands left out)`) : ["(none)"]),
+		...(commands.length ? within(commands, budget * 0.16, (n) => `(${n} older commands left out)`) : ["(none)"]),
 		"",
 		"## Errors (newest first, exact text)",
-		...(errors.length ? within(errors, budget * 0.16, (n) => `(${n} older errors left out)`) : ["(none)"]),
+		...(errors.length ? within(errors, budget * 0.15, (n) => `(${n} older errors left out)`) : ["(none)"]),
 		"",
 		"## Repository at checkpoint time",
 		repository,
@@ -162,13 +181,14 @@ export function renderStub(id: string, items: readonly Item[], firstEntryId: str
 	const first = items[0]?.time ?? "";
 	const last = items[items.length - 1]?.time ?? "";
 	const failed = facts.commands.filter((command) => command.exitCode !== 0);
+	const askedSource = facts.users.length ? facts.users : facts.agentMessages;
 	const lines = [
 		`[${id} · ${shortTime(first)} → ${shortTime(last)} · ${items.length} entries · ${firstEntryId}…${lastEntryId} · history_read chunk=${id}]`,
-		facts.users.length
-			? `Asked: ${facts.users
+		askedSource.length
+			? `Asked: ${askedSource
 					.slice(0, 3)
 					.map((user) => `«${clip(user.text.replace(/\s+/g, " "), 200)}»`)
-					.join(" · ")}${facts.users.length > 3 ? ` (+${facts.users.length - 3} more)` : ""}`
+					.join(" · ")}${askedSource.length > 3 ? ` (+${askedSource.length - 3} more)` : ""}`
 			: "",
 		facts.modified.length
 			? `Changed: ${facts.modified.slice(-8).join(", ")}${facts.modified.length > 8 ? ` (+${facts.modified.length - 8} more)` : ""}`

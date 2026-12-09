@@ -309,3 +309,19 @@ test("Machine keeps deferred MCP tools active across a checkpoint commit", async
 		"deferred MCP tools already loaded via tool_search must stay active across checkpoint commits",
 	);
 });
+
+test("renderLedger isolates Herdr <hc> relay messages so worker chatter cannot evict human prompts or bloat the ledger", () => {
+	const humanFirst = makeUserEntry("Deliver the feature with strict visual parity and zero rework rows.");
+	const humanLatest = makeUserEntry("Fix every rework row before building the report.");
+	const hcNoise = Array.from({ length: 60 }, (_, i) =>
+		makeUserEntry(`<hc from="t2k${i} worker-${i}">Completed step ${i} ${"detail ".repeat(180)}</hc>`),
+	);
+	const items = itemsOf([humanFirst, ...hcNoise, humanLatest]);
+	const ledger = renderLedger(items, 4_000, "HEAD: abc1234");
+
+	assert.ok(ledger.includes("Deliver the feature with strict visual parity"), "original human prompt must survive 60 <hc> messages");
+	assert.ok(ledger.includes("Fix every rework row before building the report."), "latest human prompt must stay verbatim");
+	assert.ok(ledger.includes("## Agent messages"), "agent relay messages should be placed in their own bounded section");
+	assert.ok(ledger.includes("older agent messages left out"), "excess <hc> chatter must be capped to prevent ledger bloat");
+	assert.ok(ledger.length < 20_000, `ledger length ${ledger.length} should stay well below the token budget cap`);
+});
