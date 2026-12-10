@@ -36,6 +36,12 @@ Copies of a secret in more than one vault:
 - `MAIL_FROM`, `MAIL_TO`, and `ALERT_LOGO_URL` are mirrored between `core:/tools/alerts` and `alerts:/`.
 - `ALERTS_API_TOKEN` is shared across `alerts:/` (server verification), `ops:/alerts` (homelab watchers), and `core:/tools/alerts` (Mac Studio CLI/watchdog). Rotate in all three together.
 
+GitHub credentials by vault (all `main`, folder `/tools/github`):
+- `core`: `GITHUB_TOKEN` (org-scoped fine-grained PAT for NextNodeSolutions) is kept intentionally for admin use; do not delete it or copy it to a Pot VM.
+- `nextnode`: `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY` (`nextnode-agents` GitHub App); VM 180 exchanges these for 1 h tokens via `~pot/.local/bin/pot-gh-token`.
+- `perso`: `GITHUB_TOKEN` (`perso-vm` fine-grained PAT scoped to personal repositories); used by VM 181 via `~pot/.local/bin/pot-gh-token`.
+- `accor`: `GITHUB_TOKEN_ACCOR` (org fine-grained PAT) and `GITHUB_TOKEN_WALID_MOS` (classic PAT required for collaborator repositories outside the org); VM 182 routes between them via `~pot/.local/bin/git-credential-pot`.
+
 Accounts outside Infisical opened with secrets from here: the agent's Bitwarden account, from `core:/tools/bitwarden`
 (environment `main`: `BW_CLIENTID`, `BW_CLIENTSECRET`, `BW_PASSWORD`). It is a member of the user's Bitwarden
 organization with edit rights on one collection, the agent's: it reads, creates, edits and deletes the items there,
