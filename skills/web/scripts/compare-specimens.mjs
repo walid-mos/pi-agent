@@ -15,6 +15,8 @@ const ROLE_ORDER = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'button', 'link', 'input
 const CHANNEL_MAX = 255
 const CHANNEL_COUNT = 3
 const CHANNEL_COUNT_WITH_ALPHA = 4
+// Number of edges in CSS 4-side box shorthands (top, right, bottom, left).
+const BOX_SIDES = 4
 const DEGREES_PER_HALF_TURN = 180
 const SRGB_TRANSFER = { linearLimit: 0.04045, linearSlope: 12.92, offset: 0.055, scale: 1.055, gamma: 2.4 }
 const LINEAR_SRGB_TO_LMS = {
@@ -49,6 +51,8 @@ export function extractSpecimen(scope) {
     const FULL_CLIP_PERCENT = 100 // inset() pairs summing to >= 100% clip an element to zero visible pixels.
     const TEXT_NODE = 3 // DOM Node.TEXT_NODE without relying on a global Node constructor.
     const ELEMENT_NODE = 1 // DOM Node.ELEMENT_NODE without relying on a global Node constructor.
+    const BOX_SIDES = 4 // Number of edges in CSS 4-side box shorthands (top, right, bottom, left).
+    const RGBA_CHANNEL_COUNT = 4 // Positional rgba(r, g, b, a) channel count.
     const SKIP_TEXT_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'DESC']) // Non-rendered metadata tags.
     const caps = { heading: 20, button: 30, link: 30, input: 30, select: 10, textarea: 5, table: 10, row: 60, dialog: 5, tooltip: 10, region: 60 }
     const styleKeys = [
@@ -61,7 +65,7 @@ export function extractSpecimen(scope) {
         { role: 'link', selector: 'a[href]' },
         {
             role: 'input',
-            selector: 'input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"], input[type="url"], input[type="tel"], input[type="date"], input[type="time"]',
+            selector: 'input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"], input[type="url"], input[type="tel"], input[type="date"], input[type="time"]',
         },
         { role: 'select', selector: 'select' },
         { role: 'textarea', selector: 'textarea' },
@@ -77,6 +81,7 @@ export function extractSpecimen(scope) {
         throw new Error(`Specimen scope must match exactly one HTML element (matched ${scopeMatches.length}): ${scope}`)
     }
     const [root] = scopeMatches
+    const rootRect = root.getBoundingClientRect()
 
     const scopedCandidates = (selector) => {
         const elements = [...root.querySelectorAll(selector)]
@@ -162,6 +167,50 @@ export function extractSpecimen(scope) {
         const text = raw.replace(/\s+/g, ' ').trim()
         return text.length > SNIPPET ? `${text.slice(0, SNIPPET - 1)}…` : text
     }
+    const normalizeLength = (token) => (/^0(?:px)?$/i.test(token) ? '0px' : token)
+    const expandBox = (raw) => {
+        const parts = (raw || '').trim().split(/\s+/).filter(Boolean)
+        if (!parts.length || parts.length > BOX_SIDES) return null
+        const [top, right = top, bottom = top, left = right] = parts
+        return [top, right, bottom, left]
+    }
+    const collapseBox = ([top, right, bottom, left]) => {
+        if (top === right && top === bottom && top === left) return top
+        if (top === bottom && right === left) return `${top} ${right}`
+        if (right === left) return `${top} ${right} ${bottom}`
+        return `${top} ${right} ${bottom} ${left}`
+    }
+    const splitTopLevelCommas = (raw) => {
+        const parts = []
+        let depth = 0
+        let start = 0
+        for (let i = 0; i < raw.length; i += 1) {
+            const ch = raw[i]
+            if (ch === '(') depth += 1
+            else if (ch === ')' && depth > 0) depth -= 1
+            else if (ch === ',' && depth === 0) {
+                parts.push(raw.slice(start, i).trim())
+                start = i + 1
+            }
+        }
+        parts.push(raw.slice(start).trim())
+        return parts.filter(Boolean)
+    }
+    const isZeroAlphaShadow = (layer) => {
+        if (/\btransparent\b/i.test(layer)) return true
+        const fn = /(?:rgba?|oklab|oklch|color)\(([^)]*)\)/i.exec(layer)
+        if (!fn) return false
+        const body = fn[1].trim()
+        if (body.includes('/')) return /^0(?:\.0+)?%?$/.test(body.split('/')[1]?.trim() ?? '')
+        const parts = body.split(/[\s,]+/).filter(Boolean)
+        return parts.length === RGBA_CHANNEL_COUNT && /^0(?:\.0+)?%?$/.test(parts[RGBA_CHANNEL_COUNT - 1])
+    }
+    const normalizeBoxShadow = (raw) => {
+        const trimmed = (raw || '').trim()
+        if (!trimmed || trimmed === 'none') return 'none'
+        const visible = splitTopLevelCommas(trimmed).filter((layer) => !isZeroAlphaShadow(layer))
+        return visible.length ? visible.join(', ') : 'none'
+    }
     const normalize = (property, rawStyle) => {
         if (rawStyle === 'rgba(0, 0, 0, 0)') return 'transparent'
         if (property === 'fontFamily') {
@@ -169,6 +218,16 @@ export function extractSpecimen(scope) {
                 rawStyle.split(',')[0]?.replaceAll('"', '').replaceAll("'", '').trim().toLowerCase()
                     .replace(/ variable$/, '') ?? ''
             )
+        }
+        if (property === 'fontWeight') {
+            if (rawStyle === 'normal') return '400'
+            if (rawStyle === 'bold') return '700'
+        }
+        if (property === 'letterSpacing' && /^0(?:px|em|rem)?$/i.test((rawStyle || '').trim())) return 'normal'
+        if (property === 'boxShadow') return normalizeBoxShadow(rawStyle)
+        if ((property === 'padding' || property === 'borderRadius') && !(rawStyle || '').includes('/')) {
+            const box = expandBox(rawStyle)
+            if (box) return collapseBox(box.map(normalizeLength))
         }
         return rawStyle
     }
@@ -184,8 +243,9 @@ export function extractSpecimen(scope) {
         const attributes = {}
         for (const name of ['type', 'accept', 'placeholder', 'pattern', 'min', 'max']) {
             const value = element.getAttribute(name)
-            // Explicit type="button" on <button> has no rendering effect and differs purely from React/lint conventions.
-            if (name === 'type' && element.tagName === 'BUTTON' && value === 'button') continue
+            // Explicit default types have no rendering effect and differ purely from React/lint conventions.
+            if (name === 'type' && element.tagName === 'BUTTON' && (value === 'button' || value === 'submit')) continue
+            if (name === 'type' && element.tagName === 'INPUT' && value === 'text') continue
             if (value !== null && value !== '') attributes[name] = value
         }
         for (const name of ['required', 'disabled', 'multiple', 'readonly']) {
@@ -205,10 +265,18 @@ export function extractSpecimen(scope) {
         const computed = window.getComputedStyle(element)
         const styles = {}
         for (const key of styleKeys) styles[key] = normalize(key, computed.getPropertyValue(cssName(key)))
-        // A 0px border draws nothing regardless of Tailwind preflight border-style: solid vs browser default none.
-        if (/^(?:0(?:px)?\s*)+$/.test(styles.borderWidth || '')) {
-            styles.borderWidth = '0px'
-            styles.borderStyle = 'none'
+        // Zero-width sides draw nothing regardless of Tailwind preflight border-style: solid vs browser default none.
+        const borderWidths = expandBox(styles.borderWidth)
+        const borderStyles = expandBox(styles.borderStyle)
+        if (borderWidths && borderStyles) {
+            const nextWidths = borderWidths.map(normalizeLength)
+            const nextStyles = [...borderStyles]
+            for (let i = 0; i < BOX_SIDES; i += 1) {
+                if (nextWidths[i] === '0px') nextStyles[i] = 'none'
+                else if (nextStyles[i] === 'none' || nextStyles[i] === 'hidden') nextWidths[i] = '0px'
+            }
+            styles.borderWidth = collapseBox(nextWidths)
+            styles.borderStyle = collapseBox(nextStyles)
         }
         const rect = element.getBoundingClientRect()
         return {
@@ -219,7 +287,12 @@ export function extractSpecimen(scope) {
                     : visibleText(element),
             ),
             attributes: attributesOf(element, role),
-            rect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
+            rect: {
+                x: Math.round(rect.x - rootRect.x),
+                y: Math.round(rect.y - rootRect.y),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+            },
             styles,
             signature: signatureOf(styles),
         }
@@ -345,19 +418,84 @@ function byRole(components) {
     return grouped
 }
 
-function isZeroBorderWidth(value) {
-    return /^(?:0(?:px)?\s*)+$/.test((value || '').trim())
+function normalizeLengthToken(token) {
+    return /^0(?:px)?$/i.test(token) ? '0px' : token
+}
+
+function expandBoxShorthand(raw) {
+    const parts = (raw || '').trim().split(/\s+/).filter(Boolean)
+    if (!parts.length || parts.length > BOX_SIDES) return null
+    const [top, right = top, bottom = top, left = right] = parts
+    return [top, right, bottom, left]
+}
+
+function collapseBoxShorthand([top, right, bottom, left]) {
+    if (top === right && top === bottom && top === left) return top
+    if (top === bottom && right === left) return `${top} ${right}`
+    if (right === left) return `${top} ${right} ${bottom}`
+    return `${top} ${right} ${bottom} ${left}`
+}
+
+function splitShadowLayers(raw) {
+    const parts = []
+    let depth = 0
+    let start = 0
+    for (let i = 0; i < raw.length; i += 1) {
+        const ch = raw[i]
+        if (ch === '(') depth += 1
+        else if (ch === ')' && depth > 0) depth -= 1
+        else if (ch === ',' && depth === 0) {
+            parts.push(raw.slice(start, i).trim())
+            start = i + 1
+        }
+    }
+    parts.push(raw.slice(start).trim())
+    return parts.filter(Boolean)
+}
+
+function normalizeBoxShadowValue(raw) {
+    const trimmed = (raw || '').trim()
+    if (!trimmed || trimmed === 'none') return 'none'
+    const visible = splitShadowLayers(trimmed).filter((layer) => {
+        const tokens = layer.match(COLOR_TOKEN) ?? []
+        if (!tokens.length) return true
+        return !tokens.every((token) => parseColor(token)?.alpha === 0)
+    })
+    return visible.length ? visible.join(', ') : 'none'
 }
 
 function normalizedStyleValue(styles, property) {
-    if (property === 'borderWidth' && isZeroBorderWidth(styles.borderWidth)) return '0px'
-    if (property === 'borderStyle' && isZeroBorderWidth(styles.borderWidth)) return 'none'
-    return styles[property] ?? ''
+    if (property === 'borderWidth' || property === 'borderStyle') {
+        const widths = expandBoxShorthand(styles.borderWidth)
+        const borderStyles = expandBoxShorthand(styles.borderStyle)
+        if (widths && borderStyles) {
+            const nextWidths = widths.map(normalizeLengthToken)
+            const nextStyles = [...borderStyles]
+            for (let i = 0; i < BOX_SIDES; i += 1) {
+                if (nextWidths[i] === '0px') nextStyles[i] = 'none'
+                else if (nextStyles[i] === 'none' || nextStyles[i] === 'hidden') nextWidths[i] = '0px'
+            }
+            return property === 'borderWidth' ? collapseBoxShorthand(nextWidths) : collapseBoxShorthand(nextStyles)
+        }
+    }
+    const value = styles[property] ?? ''
+    if (property === 'letterSpacing' && /^0(?:px|em|rem)?$/i.test(value.trim())) return 'normal'
+    if (property === 'fontWeight') {
+        if (value === 'normal') return '400'
+        if (value === 'bold') return '700'
+    }
+    if (property === 'boxShadow') return normalizeBoxShadowValue(value)
+    if ((property === 'padding' || property === 'borderRadius') && !value.includes('/')) {
+        const box = expandBoxShorthand(value)
+        if (box) return collapseBoxShorthand(box.map(normalizeLengthToken))
+    }
+    return value
 }
 
 function normalizedAttributes(component) {
     const attrs = { ...(component.attributes || {}) }
-    if (component.role === 'button' && attrs.type === 'button') delete attrs.type
+    if (component.role === 'button' && (attrs.type === 'button' || attrs.type === 'submit')) delete attrs.type
+    if (component.role === 'input' && attrs.type === 'text') delete attrs.type
     return attrs
 }
 
@@ -399,16 +537,10 @@ function deltaFor(implementation, baseline) {
 
 function pairRole(implementation, baseline) {
     const unmatched = [...baseline]
+    const remainingImpl = []
     const pairs = []
-    const onlyImpl = []
     let identical = 0
-    for (const implComponent of implementation) {
-        const byText = unmatched.findIndex((component) => component.text === implComponent.text)
-        const [baseComponent] = unmatched.splice(byText >= 0 ? byText : 0, 1)
-        if (!baseComponent) {
-            onlyImpl.push(implComponent)
-            continue
-        }
+    const recordPair = (implComponent, baseComponent) => {
         const delta = deltaFor(implComponent, baseComponent)
         if (
             !delta.styleDeltas.length &&
@@ -418,9 +550,29 @@ function pairRole(implementation, baseline) {
             !delta.attributesDelta
         ) {
             identical += 1
-            continue
+            return
         }
         pairs.push(delta)
+    }
+    // Pass 1: pair exact-text matches first so an extra component cannot steal a later identical component's match.
+    for (const implComponent of implementation) {
+        const byText = unmatched.findIndex((component) => component.text === implComponent.text)
+        if (byText >= 0) {
+            const [baseComponent] = unmatched.splice(byText, 1)
+            recordPair(implComponent, baseComponent)
+        } else {
+            remainingImpl.push(implComponent)
+        }
+    }
+    // Pass 2: pair remaining unmatched components by order so copy edits still surface as text deltas.
+    const onlyImpl = []
+    for (const implComponent of remainingImpl) {
+        const [baseComponent] = unmatched.splice(0, 1)
+        if (!baseComponent) {
+            onlyImpl.push(implComponent)
+            continue
+        }
+        recordPair(implComponent, baseComponent)
     }
     return { identical, pairs, onlyImpl, onlyBase: unmatched }
 }

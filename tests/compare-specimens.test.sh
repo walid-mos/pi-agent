@@ -369,6 +369,156 @@ try {
     assert.match(error.stdout, /Nom canonique.*->.*Nom officiel/)
 }
 assert.equal(failed, true, 'visible copy diff must still fail')
+
+// 5. Hardening checks: scope-relative coords, partial border normalization, Tailwind zero-alpha boxShadow,
+//    letterSpacing 0px vs normal, shorthand padding/borderRadius, <button type="submit">, <input> without type,
+//    and two-pass pairing when an extra component precedes an identical one.
+function makeFormScope({ outerOffsetY, buttonType, inputExplicitType, borderWidth, borderStyle, boxShadow, letterSpacing, padding, borderRadius, extraButton = false, innerShiftY = 0 }) {
+    const children = []
+    if (extraButton) {
+        children.push(new FakeHTMLElement('button', { rect: { x: 120, y: outerOffsetY + 10, width: 80, height: 32 }, children: ['Extra'] }))
+    }
+    const input = new FakeHTMLInputElement('input', {
+        attrs: { ...(inputExplicitType ? { type: 'text' } : {}), placeholder: 'Ex. Heineken' },
+        style: { borderWidth, borderStyle, boxShadow, letterSpacing, padding, borderRadius },
+        rect: { x: 120, y: outerOffsetY + 40 + innerShiftY, width: 240, height: 36 },
+    })
+    input.type = 'text'
+    input.placeholder = 'Ex. Heineken'
+    input.value = ''
+    children.push(input)
+    children.push(
+        new FakeHTMLElement('button', {
+            attrs: buttonType ? { type: buttonType } : {},
+            style: { borderWidth, borderStyle, boxShadow, letterSpacing, padding, borderRadius },
+            rect: { x: 120, y: outerOffsetY + 96, width: 120, height: 36 },
+            children: ['Enregistrer'],
+        }),
+    )
+    const scopeEl = new FakeHTMLElement('div', {
+        attrs: { role: 'dialog' },
+        rect: { x: 100, y: outerOffsetY, width: 440, height: 200 },
+        children,
+    })
+    return new FakeHTMLElement('body', { rect: { x: 0, y: 0, width: 1920, height: 1080 }, children: [scopeEl] })
+}
+
+const origMatches = FakeHTMLElement.prototype.matches
+FakeHTMLElement.prototype.matches = function (selector) {
+    if (selector.split(',').some((s) => {
+        const t = s.trim()
+        if (t === 'input:not([type])') return this.tagName === 'INPUT' && !this.hasAttribute('type')
+        if (t === 'input[type="text"]') return this.tagName === 'INPUT' && this.getAttribute('type') === 'text'
+        return false
+    })) return true
+    return origMatches.call(this, selector)
+}
+
+const hardenedImpl = withDom('http://app.localhost/form', makeFormScope({
+    outerOffsetY: 240,
+    buttonType: 'submit',
+    inputExplicitType: true,
+    borderWidth: '0px 0px 1px',
+    borderStyle: 'solid',
+    boxShadow: 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 1px 2px 0px',
+    letterSpacing: '0px',
+    padding: '8px 12px 8px 12px',
+    borderRadius: '0px 0px 0px 0px',
+}), () => extractSpecimen('[role="dialog"]'))
+
+const hardenedBase = withDom('http://localhost:50569/form', makeFormScope({
+    outerOffsetY: 86,
+    buttonType: null,
+    inputExplicitType: false,
+    borderWidth: '0px 0px 1px 0px',
+    borderStyle: 'none none solid',
+    boxShadow: 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px',
+    letterSpacing: 'normal',
+    padding: '8px 12px',
+    borderRadius: '0px',
+}), () => extractSpecimen('[role="dialog"]'))
+
+assert.equal(hardenedImpl.components.some((c) => c.role === 'input'), true, 'input[type=text] must be extracted')
+assert.equal(hardenedBase.components.some((c) => c.role === 'input'), true, 'input without type must be extracted')
+writeFileSync(`${tmpDir}/hard-impl.json`, JSON.stringify(hardenedImpl))
+writeFileSync(`${tmpDir}/hard-base.json`, JSON.stringify(hardenedBase))
+const hardMatch = execFileSync('node', [scriptPath, `${tmpDir}/hard-impl.json`, `${tmpDir}/hard-base.json`], { encoding: 'utf8' })
+assert.match(hardMatch, /^MATCH: 3 identical \| 0 differing/)
+
+// Internal shift inside scope must still produce DIFF.
+const shiftedImpl = withDom('http://app.localhost/form', makeFormScope({
+    outerOffsetY: 240,
+    buttonType: 'submit',
+    inputExplicitType: true,
+    borderWidth: '0px 0px 1px',
+    borderStyle: 'solid',
+    boxShadow: 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px',
+    letterSpacing: '0px',
+    padding: '8px 12px',
+    borderRadius: '0px',
+    innerShiftY: 6,
+}), () => extractSpecimen('[role="dialog"]'))
+writeFileSync(`${tmpDir}/hard-shifted.json`, JSON.stringify(shiftedImpl))
+let shiftFailed = false
+try {
+    execFileSync('node', [scriptPath, `${tmpDir}/hard-shifted.json`, `${tmpDir}/hard-base.json`], { encoding: 'utf8' })
+} catch (error) {
+    shiftFailed = true
+    assert.match(error.stdout, /position: 20,46 -> 20,40/)
+}
+assert.equal(shiftFailed, true, 'real internal layout shift must still fail')
+
+// All-zero-alpha boxShadow must match boxShadow: none.
+const zeroShadowImpl = withDom('http://app.localhost/form', makeFormScope({
+    outerOffsetY: 100,
+    buttonType: 'submit',
+    inputExplicitType: false,
+    borderWidth: '0px',
+    borderStyle: 'solid',
+    boxShadow: 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0 0 0 / 0) 0px 0px 0px 0px',
+    letterSpacing: 'normal',
+    padding: '0px',
+    borderRadius: '0px',
+}), () => extractSpecimen('[role="dialog"]'))
+const noneShadowBase = withDom('http://localhost:50569/form', makeFormScope({
+    outerOffsetY: 100,
+    buttonType: null,
+    inputExplicitType: false,
+    borderWidth: '0px',
+    borderStyle: 'none',
+    boxShadow: 'none',
+    letterSpacing: 'normal',
+    padding: '0px',
+    borderRadius: '0px',
+}), () => extractSpecimen('[role="dialog"]'))
+writeFileSync(`${tmpDir}/hard-zshadow.json`, JSON.stringify(zeroShadowImpl))
+writeFileSync(`${tmpDir}/hard-nshadow.json`, JSON.stringify(noneShadowBase))
+const shadowMatch = execFileSync('node', [scriptPath, `${tmpDir}/hard-zshadow.json`, `${tmpDir}/hard-nshadow.json`], { encoding: 'utf8' })
+assert.match(shadowMatch, /^MATCH: 3 identical \| 0 differing/)
+
+// Extra preceding button must not steal the exact-text match of a following identical button.
+const extraBtnImpl = withDom('http://app.localhost/form', makeFormScope({
+    outerOffsetY: 100,
+    buttonType: null,
+    inputExplicitType: false,
+    borderWidth: '0px',
+    borderStyle: 'none',
+    boxShadow: 'none',
+    letterSpacing: 'normal',
+    padding: '0px',
+    borderRadius: '0px',
+    extraButton: true,
+}), () => extractSpecimen('[role="dialog"]'))
+writeFileSync(`${tmpDir}/hard-extra.json`, JSON.stringify(extraBtnImpl))
+let extraFailed = false
+try {
+    execFileSync('node', [scriptPath, `${tmpDir}/hard-extra.json`, `${tmpDir}/hard-nshadow.json`], { encoding: 'utf8' })
+} catch (error) {
+    extraFailed = true
+    assert.match(error.stdout, /^DIFF: 2 identical \| 1 differing \| 1 only on implementation \| 0 only on baseline/)
+    assert.match(error.stdout, /Only on implementation:\n- button "Extra"/)
+}
+assert.equal(extraFailed, true, 'extra button must be reported in onlyImplementation without stealing Enregistrer')
 EOF
 node "$tmp/test-extract.mjs" "$script" "$tmp"
 
