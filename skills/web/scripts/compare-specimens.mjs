@@ -45,6 +45,11 @@ export function extractSpecimen(scope) {
     const SIGNATURE_CHARS = 8 // Fixed-width hex signature.
     const OPTIONS_LIMIT = 30 // Cap extracted <select> options.
     const DEFAULT_ROLE_CAP = 20 // Fallback cap per role.
+    const SR_ONLY_MAX_PX = 1 // 1x1 overflow-hidden boxes are screen-reader-only containers, never visible UI.
+    const FULL_CLIP_PERCENT = 100 // inset() pairs summing to >= 100% clip an element to zero visible pixels.
+    const TEXT_NODE = 3 // DOM Node.TEXT_NODE without relying on a global Node constructor.
+    const ELEMENT_NODE = 1 // DOM Node.ELEMENT_NODE without relying on a global Node constructor.
+    const SKIP_TEXT_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'DESC']) // Non-rendered metadata tags.
     const caps = { heading: 20, button: 30, link: 30, input: 30, select: 10, textarea: 5, table: 10, row: 60, dialog: 5, tooltip: 10, region: 60 }
     const styleKeys = [
         'color', 'backgroundColor', 'fontSize', 'fontWeight', 'fontFamily',
@@ -78,11 +83,80 @@ export function extractSpecimen(scope) {
         if (scope && root.matches(selector)) elements.unshift(root)
         return elements
     }
+    const isOverflowClipped = (value) => value === 'hidden' || value === 'clip'
+    const isHiddenVisibility = (style) => style.visibility === 'hidden' || style.visibility === 'collapse'
+    const parseClipPercent = (token) => {
+        if (/^0(?:px|%)?$/i.test(token)) return 0
+        if (/^-?\d+(?:\.\d+)?%$/.test(token)) return Number.parseFloat(token)
+        return Number.NaN
+    }
+    const isZeroClipRect = (style) =>
+        (style.position === 'absolute' || style.position === 'fixed') &&
+        /^rect\(\s*0(?:px)?[\s,]+0(?:px)?[\s,]+0(?:px)?[\s,]+0(?:px)?\s*\)$/i.test((style.clip || '').trim())
+    const isZeroClipPath = (style) => {
+        const match = /^inset\(\s*([^)]+?)(?:\s+round\b[^)]*)?\s*\)$/i.exec((style.clipPath || '').trim())
+        if (!match) return false
+        const parts = match[1].trim().split(/\s+/)
+        if (parts.length < 1 || parts.length > 4) return false
+        const [top, right = top, bottom = top, left = right] = parts.map(parseClipPercent)
+        return top + bottom >= FULL_CLIP_PERCENT || left + right >= FULL_CLIP_PERCENT
+    }
+    const isSubtreeHidden = (element) => {
+        if (SKIP_TEXT_TAGS.has((element.tagName || '').toUpperCase())) return true
+        const style = window.getComputedStyle(element)
+        if (style.display === 'none') return true
+        if (Number.parseFloat(style.opacity) === 0) return true
+        if (isZeroClipRect(style) || isZeroClipPath(style)) return true
+        // Overflow on <body> / <html> propagates to the viewport and does not clip fixed children even when height is 0.
+        if (element === document.body || element === document.documentElement) return false
+        if (style.display === 'contents') return false
+        const clipsX = isOverflowClipped(style.overflowX || style.overflow)
+        const clipsY = isOverflowClipped(style.overflowY || style.overflow)
+        if (!clipsX && !clipsY) return false
+        const rect = element.getBoundingClientRect()
+        if ((rect.width === 0 && clipsX) || (rect.height === 0 && clipsY)) return true
+        return rect.width <= SR_ONLY_MAX_PX && rect.height <= SR_ONLY_MAX_PX && clipsX && clipsY
+    }
     const isVisible = (element) => {
         const style = window.getComputedStyle(element)
-        if (style.display === 'none' || style.visibility === 'hidden') return false
+        if (style.display === 'none' || isHiddenVisibility(style)) return false
+        if (isSubtreeHidden(element)) return false
         const rect = element.getBoundingClientRect()
-        return rect.width > 0 && rect.height > 0
+        if (rect.width <= 0 || rect.height <= 0) return false
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+            if (isSubtreeHidden(parent)) return false
+        }
+        return true
+    }
+    const visibleText = (element) => {
+        const parts = []
+        const walk = (node, hiddenByVisibility) => {
+            if (node.nodeType === TEXT_NODE) {
+                if (!hiddenByVisibility && node.nodeValue) parts.push(node.nodeValue)
+                return
+            }
+            if (node.nodeType !== ELEMENT_NODE) return
+            if (isSubtreeHidden(node)) return
+            if ((node.tagName || '').toUpperCase() === 'BR') {
+                parts.push(' ')
+                return
+            }
+            const style = window.getComputedStyle(node)
+            const nodeHidden = isHiddenVisibility(style)
+            if (typeof HTMLSelectElement !== 'undefined' && node instanceof HTMLSelectElement) {
+                if (!nodeHidden) {
+                    const selected = [...(node.selectedOptions || [])].map((option) => option.textContent || '').join(' ')
+                    if (selected) parts.push(' ', selected, ' ')
+                }
+                return
+            }
+            const isInline = style.display === 'inline' || style.display === 'contents'
+            if (!isInline) parts.push(' ')
+            for (const child of node.childNodes) walk(child, nodeHidden)
+            if (!isInline) parts.push(' ')
+        }
+        walk(element, isHiddenVisibility(window.getComputedStyle(element)))
+        return parts.join('')
     }
     const clip = (raw) => {
         const text = raw.replace(/\s+/g, ' ').trim()
@@ -142,7 +216,7 @@ export function extractSpecimen(scope) {
             text: clip(
                 element instanceof HTMLInputElement
                     ? element.placeholder || (element.type === 'password' ? '' : element.value)
-                    : element.textContent || '',
+                    : visibleText(element),
             ),
             attributes: attributesOf(element, role),
             rect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
@@ -161,7 +235,7 @@ export function extractSpecimen(scope) {
         }
     }
 
-    const bodyText = (root.innerText || '').replace(/\s+/g, ' ').trim()
+    const bodyText = visibleText(root).replace(/\s+/g, ' ').trim()
     return {
         url: location.href,
         title: document.title,
