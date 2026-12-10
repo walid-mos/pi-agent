@@ -519,6 +519,68 @@ try {
     assert.match(error.stdout, /Only on implementation:\n- button "Extra"/)
 }
 assert.equal(extraFailed, true, 'extra button must be reported in onlyImplementation without stealing Enregistrer')
+
+// 6. --styles-only matches external-data surfaces with different names, counts and widths when all roles & CSS styles match,
+//    while still failing on any CSS token diff or missing role. Also verifies menu / menuitem role extraction.
+function makeAccountMenu({ persona, count, popoverWidth, itemColor = 'rgb(35, 33, 54)' }) {
+    const items = Array.from({ length: count }, (_, idx) =>
+        new FakeHTMLElement('div', {
+            attrs: { role: 'menuitem' },
+            style: { color: itemColor, fontSize: '14px', padding: '8px 12px' },
+            rect: { x: 100, y: 80 + idx * 36, width: popoverWidth - 16, height: 36 },
+            children: [`Hotel ${persona} #${idx + 1}`],
+        }),
+    )
+    const menu = new FakeHTMLElement('div', {
+        attrs: { role: 'menu' },
+        style: { backgroundColor: 'rgb(255, 255, 255)', borderRadius: '8px' },
+        rect: { x: 92, y: 52, width: popoverWidth, height: 480 },
+        children: [
+            new FakeHTMLElement('p', { children: [persona] }),
+            ...items,
+            new FakeHTMLElement('button', {
+                style: { color: 'rgb(35, 33, 54)', fontSize: '14px', padding: '10px 12px' },
+                rect: { x: 100, y: 484, width: popoverWidth - 16, height: 40 },
+                children: ['Se déconnecter'],
+            }),
+        ],
+    })
+    return new FakeHTMLElement('body', { rect: { x: 0, y: 0, width: 1920, height: 1080 }, children: [menu] })
+}
+
+const origMatches2 = FakeHTMLElement.prototype.matches
+FakeHTMLElement.prototype.matches = function (selector) {
+    if (selector.split(',').some((s) => {
+        const t = s.trim()
+        if (t === '[role="menu"]') return this.getAttribute('role') === 'menu'
+        if (t === '[role="menuitem"]') return this.getAttribute('role') === 'menuitem'
+        return false
+    })) return true
+    return origMatches2.call(this, selector)
+}
+
+const recApp = withDom('http://app.localhost/', makeAccountMenu({ persona: 'Alexandre Corroy', count: 3, popoverWidth: 369 }), () => extractSpecimen('[role="menu"]'))
+const recProto = withDom('http://localhost:5417/', makeAccountMenu({ persona: 'Lionel Bertrand', count: 4, popoverWidth: 311 }), () => extractSpecimen('[role="menu"]'))
+assert.equal(recApp.components.some((c) => c.role === 'menu'), true, 'menu role must be extracted')
+assert.equal(recApp.components.filter((c) => c.role === 'menuitem').length, 3, 'menuitem roles must be extracted')
+
+writeFileSync(`${tmpDir}/rec-app.json`, JSON.stringify(recApp))
+writeFileSync(`${tmpDir}/rec-proto.json`, JSON.stringify(recProto))
+const stylesMatch = execFileSync('node', [scriptPath, `${tmpDir}/rec-app.json`, `${tmpDir}/rec-proto.json`, '--styles-only'], { encoding: 'utf8' })
+assert.match(stylesMatch, /^MATCH: 5 identical \| 0 differing .* \(styles-only\)/)
+
+// A real CSS color diff must still fail in --styles-only mode.
+const badColorApp = withDom('http://app.localhost/', makeAccountMenu({ persona: 'Alexandre Corroy', count: 3, popoverWidth: 369, itemColor: 'rgb(220, 38, 38)' }), () => extractSpecimen('[role="menu"]'))
+writeFileSync(`${tmpDir}/rec-bad.json`, JSON.stringify(badColorApp))
+let styleFailed = false
+try {
+    execFileSync('node', [scriptPath, `${tmpDir}/rec-bad.json`, `${tmpDir}/rec-proto.json`, '--styles-only'], { encoding: 'utf8' })
+} catch (error) {
+    styleFailed = true
+    assert.match(error.stdout, /^DIFF:/)
+    assert.match(error.stdout, /color: rgb\(220, 38, 38\) -> rgb\(35, 33, 54\)/)
+}
+assert.equal(styleFailed, true, '--styles-only must still catch real CSS diffs')
 EOF
 node "$tmp/test-extract.mjs" "$script" "$tmp"
 

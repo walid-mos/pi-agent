@@ -9,7 +9,7 @@ const COLOR_MATCH_DELTA_E = 0.02
 // Cap on unmatched-component listings so reports stay readable.
 const ONLY_LIST_LIMIT = 20
 // Fixed role order keeps diff output deterministic across runs.
-const ROLE_ORDER = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'button', 'link', 'input', 'select', 'textarea', 'table', 'row', 'dialog', 'tooltip', 'region']
+const ROLE_ORDER = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'button', 'link', 'input', 'select', 'textarea', 'table', 'row', 'dialog', 'menu', 'menuitem', 'tooltip', 'region']
 
 // sRGB to OKLab conversion constants (Bjorn Ottosson / CSS Color 4).
 const CHANNEL_MAX = 255
@@ -54,7 +54,7 @@ export function extractSpecimen(scope) {
     const BOX_SIDES = 4 // Number of edges in CSS 4-side box shorthands (top, right, bottom, left).
     const RGBA_CHANNEL_COUNT = 4 // Positional rgba(r, g, b, a) channel count.
     const SKIP_TEXT_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'DESC']) // Non-rendered metadata tags.
-    const caps = { heading: 20, button: 30, link: 30, input: 30, select: 10, textarea: 5, table: 10, row: 60, dialog: 5, tooltip: 10, region: 60 }
+    const caps = { heading: 20, button: 30, link: 30, input: 30, select: 10, textarea: 5, table: 10, row: 60, dialog: 5, menu: 5, menuitem: 60, tooltip: 10, region: 60 }
     const styleKeys = [
         'color', 'backgroundColor', 'fontSize', 'fontWeight', 'fontFamily',
         'borderRadius', 'borderWidth', 'borderStyle', 'padding', 'boxShadow',
@@ -72,6 +72,8 @@ export function extractSpecimen(scope) {
         { role: 'table', selector: 'table' },
         { role: 'row', selector: 'tr, [role="row"]' },
         { role: 'dialog', selector: 'dialog, [role="dialog"]' },
+        { role: 'menu', selector: '[role="menu"], [role="listbox"]' },
+        { role: 'menuitem', selector: '[role="menuitem"], [role="option"]' },
         { role: 'tooltip', selector: '[role="tooltip"]' },
         { role: 'region', selector: 'main, section, article, header, footer, nav, aside, form' },
     ]
@@ -499,7 +501,7 @@ function normalizedAttributes(component) {
     return attrs
 }
 
-function deltaFor(implementation, baseline) {
+function styleDeltasFor(implementation, baseline) {
     const styleDeltas = []
     for (const property of Object.keys(implementation.styles)) {
         const implValue = normalizedStyleValue(implementation.styles, property)
@@ -514,6 +516,11 @@ function deltaFor(implementation, baseline) {
             ...(color ? { deltaE: Number(color.deltaE.toFixed(4)) } : {}),
         })
     }
+    return styleDeltas
+}
+
+function deltaFor(implementation, baseline) {
+    const styleDeltas = styleDeltasFor(implementation, baseline)
     const widthDelta = Math.abs(implementation.rect.width - baseline.rect.width)
     const heightDelta = Math.abs(implementation.rect.height - baseline.rect.height)
     const xDelta = Math.abs(implementation.rect.x - baseline.rect.x)
@@ -577,15 +584,45 @@ function pairRole(implementation, baseline) {
     return { identical, pairs, onlyImpl, onlyBase: unmatched }
 }
 
-export function diffSpecimens(implementation, baseline) {
+function pairRoleStylesOnly(implementation, baseline) {
+    if (!implementation.length) return { identical: 0, pairs: [], onlyImpl: [], onlyBase: baseline }
+    if (!baseline.length) return { identical: 0, pairs: [], onlyImpl: implementation, onlyBase: [] }
+    const pairs = []
+    let identical = 0
+    for (const implComponent of implementation) {
+        let bestBase = baseline[0]
+        let bestDeltas = styleDeltasFor(implComponent, bestBase)
+        for (let i = 1; i < baseline.length && bestDeltas.length > 0; i += 1) {
+            const candidateDeltas = styleDeltasFor(implComponent, baseline[i])
+            if (candidateDeltas.length < bestDeltas.length) {
+                bestBase = baseline[i]
+                bestDeltas = candidateDeltas
+            }
+        }
+        if (!bestDeltas.length) {
+            identical += 1
+        } else {
+            pairs.push({
+                role: implComponent.role,
+                implementationText: implComponent.text,
+                baselineText: bestBase.text,
+                styleDeltas: bestDeltas,
+            })
+        }
+    }
+    return { identical, pairs, onlyImpl: [], onlyBase: [] }
+}
+
+export function diffSpecimens(implementation, baseline, { stylesOnly = false } = {}) {
     const implRoles = byRole(implementation.components)
     const baseRoles = byRole(baseline.components)
     const pairs = []
     const onlyImplementation = []
     const onlyBaseline = []
     let identicalSignatures = 0
+    const pairFn = stylesOnly ? pairRoleStylesOnly : pairRole
     for (const role of ROLE_ORDER) {
-        const outcome = pairRole(implRoles.get(role) ?? [], baseRoles.get(role) ?? [])
+        const outcome = pairFn(implRoles.get(role) ?? [], baseRoles.get(role) ?? [])
         identicalSignatures += outcome.identical
         pairs.push(...outcome.pairs)
         onlyImplementation.push(...outcome.onlyImpl)
@@ -601,7 +638,7 @@ export function diffSpecimens(implementation, baseline) {
     }
 }
 
-function describePair(pair) {
+function describePair(pair, { stylesOnly = false } = {}) {
     const label = `${pair.role} "${pair.implementationText || pair.baselineText}"`
     const parts = pair.styleDeltas.map((delta) => {
         const colorNote = delta.deltaE !== undefined ? ` (OKLab dE=${delta.deltaE})` : ''
@@ -610,7 +647,7 @@ function describePair(pair) {
     if (pair.sizeDelta) parts.push(`size: ${pair.sizeDelta.implementation} -> ${pair.sizeDelta.baseline}`)
     if (pair.positionDelta) parts.push(`position: ${pair.positionDelta.implementation} -> ${pair.positionDelta.baseline}`)
     if (pair.attributesDelta) parts.push(`attributes: ${pair.attributesDelta.implementation} -> ${pair.attributesDelta.baseline}`)
-    if (pair.implementationText !== pair.baselineText) parts.push(`text: "${pair.implementationText}" -> "${pair.baselineText}"`)
+    if (!stylesOnly && pair.implementationText !== pair.baselineText) parts.push(`text: "${pair.implementationText}" -> "${pair.baselineText}"`)
     return `- ${label}: ${parts.join('; ')}`
 }
 
@@ -633,16 +670,18 @@ function runCli(args) {
         return 0
     }
     let allowDocLangMismatch = false
+    let stylesOnly = false
     const positional = []
     for (const arg of args) {
         if (arg === '--allow-doc-lang-mismatch') allowDocLangMismatch = true
+        else if (arg === '--styles-only') stylesOnly = true
         else if (arg.startsWith('-')) {
             console.error(`Unknown option: ${arg}`)
             return 2
         } else positional.push(arg)
     }
     if (positional.length !== 2) {
-        console.error('Usage: node compare-specimens.mjs <implementation.json> <baseline.json> [--allow-doc-lang-mismatch]\n       node compare-specimens.mjs --extractor')
+        console.error('Usage: node compare-specimens.mjs <implementation.json> <baseline.json> [--allow-doc-lang-mismatch] [--styles-only]\n       node compare-specimens.mjs --extractor')
         return 2
     }
     const impl = readSpecimen(positional[0])
@@ -671,18 +710,19 @@ function runCli(args) {
         preconditions.push(`Locale mismatch: implementation "${impl.data.lang}" vs baseline "${base.data.lang}"`)
     }
 
-    const diff = diffSpecimens(impl.data, base.data)
+    const diff = diffSpecimens(impl.data, base.data, { stylesOnly })
     const hasDiff = preconditions.length > 0 || diff.pairs.length > 0 || diff.onlyImplementation.length > 0 || diff.onlyBaseline.length > 0
     const status = hasDiff ? 'DIFF' : 'MATCH'
+    const modeTag = stylesOnly ? ' (styles-only)' : ''
     const lines = [
-        `${status}: ${diff.identicalSignatures} identical | ${diff.pairs.length} differing | ${diff.onlyImplementation.length} only on implementation | ${diff.onlyBaseline.length} only on baseline`,
+        `${status}: ${diff.identicalSignatures} identical | ${diff.pairs.length} differing | ${diff.onlyImplementation.length} only on implementation | ${diff.onlyBaseline.length} only on baseline${modeTag}`,
         `Implementation: ${diff.implementationUrl}`,
         `Baseline: ${diff.baselineUrl}`,
     ]
     for (const issue of preconditions) lines.push(`Precondition failed: ${issue}`)
     if (diff.pairs.length) {
         lines.push('Differing pairs:')
-        for (const pair of diff.pairs) lines.push(describePair(pair))
+        for (const pair of diff.pairs) lines.push(describePair(pair, { stylesOnly }))
     }
     if (diff.onlyImplementation.length) {
         lines.push('Only on implementation:')

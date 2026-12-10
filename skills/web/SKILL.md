@@ -136,13 +136,16 @@ A one-time code of the agent's own item never needs the user: type `<name>.totp`
 Capture both sides through `e2e` (never launch a second browser) and compare the outputs with the bundled Node scripts
 in `scripts/`:
 
-- **Styles, geometry, text and structure (default)**: run `scripts/compare-specimens.mjs` (`node <this skill's directory>/scripts/compare-specimens.mjs <impl.json> <baseline.json> [--allow-doc-lang-mismatch]`).
+- **Styles, geometry, text and structure (default)**: run `scripts/compare-specimens.mjs` (`node <this skill's directory>/scripts/compare-specimens.mjs <impl.json> <baseline.json> [--allow-doc-lang-mismatch] [--styles-only]`).
   Extract each side's specimen in the open `e2e` session via `run_code` by evaluating the exported `extractSpecimen(scope)`
   function from `scripts/compare-specimens.mjs` (or printing it with `--extractor`) with the same `scope` selector on
   both sides, then write each JSON file. The diff pairs components by role (headings, buttons, links, inputs, selects,
-  textareas, tables, rows, dialogs, tooltips, regions) and text, checks OKLab colour distance, geometry (`>= 2 px`),
-  attributes, locale and viewport, and lists unmatched components. Pass `--allow-doc-lang-mismatch` only when visible
-  copy matches in the same language and the baseline leaves `<html lang>` unchanged on language switch.
+  textareas, tables, rows, dialogs, menus, menuitems, tooltips, regions) and visible text, checks OKLab colour distance,
+  scope-relative geometry (`>= 2 px`), attributes, locale and viewport, and lists unmatched components. Pass
+  `--allow-doc-lang-mismatch` only when visible copy matches in the same language and the baseline leaves `<html lang>`
+  unchanged on language switch. Pass `--styles-only` only when displayed records come from read-only external data that
+  cannot match the baseline's hardcoded names or item counts: it still enforces role coverage, locale, viewport and all
+  computed styles.
 - **Exact raster equality (only when explicitly requested)**: run `scripts/compare-pixels.mjs`
   (`node <this skill's directory>/scripts/compare-pixels.mjs <impl.png> <baseline.png> [--out <diff.png>]`) on PNGs
   captured by `e2e` at the same viewport and region. Zero changed RGBA pixels exits 0; any difference prints the
