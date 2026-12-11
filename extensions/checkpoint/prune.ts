@@ -13,7 +13,7 @@ import type { ContextEditEntryDraft, SessionProjection } from "@earendil-works/p
 import { estimateTokens } from "@earendil-works/pi-coding-agent";
 
 import { PRUNE_MIN_CHARS } from "./checkpoint.ts";
-import { CHARS_PER_TOKEN, clip, contentText } from "./entries.ts";
+import { clip, contentText, textTokens } from "./entries.ts";
 
 const STUB_MARK = "[pruned ";
 /** Errors are worth more than other output: one is stubbed only when it is very long. */
@@ -75,7 +75,7 @@ function tailIndex(projection: SessionProjection, tailTokens: number): number {
 export function pruneBatch(projection: SessionProjection, tailTokens: number, from = 0): PruneBatch {
 	const drafts: ContextEditEntryDraft[] = [];
 	const prunedPaths = new Set<string>();
-	let savedChars = 0;
+	let savedTokens = 0;
 	const calls = readToolCalls(projection);
 
 	// Keep the latest non-error read of every protected instruction/template/manifest slice intact across pruning.
@@ -109,7 +109,7 @@ export function pruneBatch(projection: SessionProjection, tailTokens: number, fr
 		const stub = `${STUB_MARK}${message.toolName ?? "tool"} result: ${text.length} chars${message.isError ? ", error" : ""}${hasImage ? ", with images" : ""}. First line: ${clip(firstLine, 160)} · history_read entry=${sourceEntry.id}]`;
 		drafts.push({ type: "context_edit", targetId: sourceEntry.id, replacement: { content: [{ type: "text", text: stub }] } });
 		if (meta?.path) prunedPaths.add(meta.path);
-		savedChars += text.length - stub.length;
+		savedTokens += Math.max(0, estimateTokens(messages[0]) - textTokens(stub));
 	}
-	return { drafts, savedTokens: Math.max(0, Math.round(savedChars / CHARS_PER_TOKEN)), prunedPaths: [...prunedPaths] };
+	return { drafts, savedTokens, prunedPaths: [...prunedPaths] };
 }

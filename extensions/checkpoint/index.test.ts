@@ -149,6 +149,42 @@ test("pruneBatch keeps the latest reads of skills, DESIGN.md, templates, and man
 	assert.equal(stubbedIds.has(designOld[1].id), true, "superseded earlier read of DESIGN.md may be pruned");
 });
 
+test("pruneBatch counts pruned image blocks in savedTokens", () => {
+	const callId = idOf("imgcall");
+	const assistant = {
+		type: "message",
+		id: idOf("a"),
+		parentId: null,
+		timestamp: "2026-12-08T22:00:00.000Z",
+		message: {
+			role: "assistant",
+			content: [{ type: "toolCall", id: callId, name: "read", arguments: { path: "/tmp/screen.png" } }],
+		},
+	} as unknown as SessionEntry;
+	const imageResult = {
+		type: "message",
+		id: idOf("r"),
+		parentId: assistant.id,
+		timestamp: "2026-12-08T22:00:01.000Z",
+		message: {
+			role: "toolResult",
+			toolCallId: callId,
+			toolName: "read",
+			content: [
+				{ type: "text", text: "Read image file [image/png]" },
+				{ type: "image", data: "A".repeat(40_000), mimeType: "image/png" },
+			],
+			isError: false,
+		},
+	} as unknown as SessionEntry;
+	const tailEntries = Array.from({ length: 10 }, (_, i) => makeReadPair(`/Users/test/repo/src/img-tail-${i}.ts`, "t".repeat(12_000))).flat();
+	const batch = pruneBatch(projectionOf([makeUserEntry("Inspect screenshot"), assistant, imageResult, ...tailEntries]), 30_000);
+
+	assert.equal(batch.drafts.length, 1, "image-only tool result before tail should be pruned");
+	assert.equal(batch.drafts[0].targetId, imageResult.id, "only the image tool result should be pruned");
+	assert.ok(batch.savedTokens >= 1_000, `expected savedTokens to include pruned image tokens, got ${batch.savedTokens}`);
+});
+
 test("renderLedger preserves active instructions and templates in a dedicated section even after many source reads", () => {
 	const entries: SessionEntry[] = [
 		makeUserEntry("Build DA-407 report using NextNode"),
