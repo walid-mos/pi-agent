@@ -12,7 +12,8 @@ description: Our rules for writing React components - how a component is declare
   pulls its concern (routing, for example) into its caller. The one exception is a small helper without props that
   returns child fragments for a single place of its owner's render.
 - One component per file. The one exception is a private sub-component used only by that file's component, never
-  exported, with no state and no effect of its own: once it gets either, or a second user, it moves to its own file.
+  exported, with no state and no effect of its own: once it gets either, or a second user, it moves to its own file,
+  colocated in the owning feature directory (`code-structure`) rather than a flat `components/`.
 - From React 19 on (read the `react` version in `package.json`), `ref` is a prop: type the props with
   `ComponentPropsWithRef<'input'>` and spread them on the element. No `forwardRef`, which that version made obsolete.
 
@@ -25,7 +26,8 @@ description: Our rules for writing React components - how a component is declare
   logic lives in a function of a plain module, which can be read and run without React.
 - A component that subscribes, draws and coordinates (a canvas, a terminal, a chart) is three files: the drawing as
   a plain module, the subscriptions and refs as a `use...` hook, and a component that calls the hook and returns the
-  markup.
+  markup — all three colocated inside the owning feature directory (`code-structure`), never scattered across top-level
+  `components/`, `hooks/` and `lib/`.
 
 ## Memoisation
 

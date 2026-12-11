@@ -96,7 +96,8 @@ In a project with a bundler, every component of a web interface is styled with S
 - A style reads a token through its custom property (`'var(--nn-action)'` in a `stylex.create` call), never its
   value, so that the theme and the project's changes to its tokens still reach it.
 - In Astro, a static component is an `.astro` file, and its styles are a `stylex.create` call exported from a
-  `<Component>.styles.ts` beside it, applied with `{...stylex.attrs(styles.card)}`. Never write `stylex.create` in
+  `<Component>.styles.ts` colocated beside it in its feature or `ui/` directory (`code-structure`), applied with
+  `{...stylex.attrs(styles.card)}`. Never write `stylex.create` in
   an `.astro` file, where StyleX's plugin does not compile it and the build fails, and never use Astro's `<style>`
   block, which is a stylesheet per component. Only an interactive part is a `.tsx` island, styled with
   `stylex.props`.
@@ -213,8 +214,9 @@ by what it is given.
 
 ## Components are vendored, never installed
 
-A component's source code is copied into the project and committed there, so that it can be read, restyled and fixed
-like the rest of the code. A dependency is added only for a capability a component is built on (an animation
+A component's source code is copied into the project and committed there (in `ui/` for design-system primitives,
+never mixed with feature components in a flat `components/`, see `code-structure`), so that it can be read, restyled
+and fixed like the rest of the code. A dependency is added only for a capability a component is built on (an animation
 engine, headless primitives, icons, charts, drag and drop, and the like), never for a component itself: no package
 that ships ready-made buttons, dialogs, tables or toasts. A capability dependency needs no approval from the user,
 except that two choices are fixed: Base UI for headless primitives, Lucide for icons. The animation engine is
