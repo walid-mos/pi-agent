@@ -27,6 +27,7 @@ Keep one line per identity. No secret values, no client IDs.
 | `ops-reader` | Universal Auth, TTL 1 h | `ops` (Viewer) | ops LXC, `/etc/ops/ops-reader.env` (user `ops`) | 2026-11-24 |
 | `relay-reader` | Universal Auth, TTL 1 h | `relay` (Viewer) | relay LXC, `/etc/relay/relay-reader.env` (user `relay`) | 2026-11-24 |
 | `alerts-reader` | Universal Auth, TTL 1 h | `alerts` (Viewer) | alerts LXC, `/etc/alerts/alerts-reader.env` (user `alerts`) | 2026-12-07 |
+| `karakeep-reader` | Universal Auth, TTL 1 h | `karakeep` (Viewer) | Karakeep LXC 177, `/etc/karakeep/karakeep-reader.env` (root) | 2026-12-11 |
 | `nextnode-vm` | Universal Auth, TTL 1 h | `nextnode`, `nextnode-landing`, `nextnode-canary`, `nextnode-canary-hetzner`, `nextnode-elance-fit`, `nextnode-syneva` (Viewer) | nextnode VM (180), `~pot/.config/infisical/nextnode-vm.env` | 2026-12-09 |
 | `perso-vm` | Universal Auth, TTL 1 h | `perso` (Viewer) | perso VM (181), `~pot/.config/infisical/perso-vm.env` | 2026-12-09 |
 | `accor-vm` | Universal Auth, TTL 1 h | `accor`, `accor-product-data-apps` (Viewer) | accor VM (182), `~pot/.config/infisical/accor-vm.env` | 2026-12-09 |
