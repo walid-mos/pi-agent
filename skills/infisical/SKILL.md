@@ -27,7 +27,7 @@ deployment, roles), read the vendored official skills `infisical-setup`, `infisi
 4. Read inside `infisical run ... -- sh -c '...'` and use the variable there; strip every variable the child does not
    need (`env -u ...`, including `INFISICAL_TOKEN` when a machine token was exported) before launching a program.
 5. **Every copy is verified**: hash the source and the destination value and compare (`scripts/copy-secret.sh` does it).
-6. Never run `docker compose config`, `env`, `printenv` or `set` where secrets are loaded; never `cat` a `.env`.
+6. Never run `docker compose config`, `env`, `printenv` or `set` where secrets are loaded; never `cat` a `.env`, and never read a systemd `.service` unit (`cat`, `systemctl cat`) without stripping `Environment=` secret lines, because installers such as `magpie daemon install` inline keys into `.service` files (move such keys into a `0600` `EnvironmentFile=` instead).
 7. Anything printed by mistake is treated as leaked: tell the user and rotate it.
 8. Before running a diagnostic against a credential store, decide which fields may leave it. Prefer the application's status or list command. If a script must parse a response, validate its shape and emit only explicitly allowed fields inside the process that reads it. For a remote file, do that on the remote machine before SSH returns any output. A schema probe may print field names and types, never an object or list of records.
 9. For Infisical inventory, run `bash scripts/list-secret-names.sh SLUG ENV /FOLDER` from this skill's directory. It uses the authorized local CLI session and requests an example env with empty assignments. It emits only secret names. For a program that needs the values, use the runtime injection workflow below.
