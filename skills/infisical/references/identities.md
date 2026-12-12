@@ -28,6 +28,7 @@ Keep one line per identity. No secret values, no client IDs.
 | `relay-reader` | Universal Auth, TTL 1 h | `relay` (Viewer) | relay LXC, `/etc/relay/relay-reader.env` (user `relay`) | 2026-11-24 |
 | `alerts-reader` | Universal Auth, TTL 1 h | `alerts` (Viewer) | alerts LXC, `/etc/alerts/alerts-reader.env` (user `alerts`) | 2026-12-07 |
 | `karakeep-reader` | Universal Auth, TTL 1 h | `karakeep` (Viewer) | Karakeep LXC 177, `/etc/karakeep/karakeep-reader.env` (root) | 2026-12-11 |
+| `broker-reader` | Universal Auth, TTL 1 h | `broker` (Viewer) | vmfactory broker LXC 178, `/etc/vmfactory/broker.env` (user `vmfactory`) | 2026-12-12 |
 | `nextnode-vm` | Universal Auth, TTL 1 h | `nextnode`, `nextnode-landing`, `nextnode-canary`, `nextnode-canary-hetzner`, `nextnode-elance-fit`, `nextnode-syneva` (Viewer) | nextnode VM (180), `~pot/.config/infisical/nextnode-vm.env` | 2026-12-09 |
 | `perso-vm` | Universal Auth, TTL 1 h | `perso` (Viewer) | perso VM (181), `~pot/.config/infisical/perso-vm.env` | 2026-12-09 |
 | `accor-vm` | Universal Auth, TTL 1 h | `accor`, `accor-product-data-apps` (Viewer) | accor VM (182), `~pot/.config/infisical/accor-vm.env` | 2026-12-09 |
@@ -37,6 +38,7 @@ Copies of a secret in more than one vault:
 - `MAIL_FROM`, `MAIL_TO`, and `ALERT_LOGO_URL` are mirrored between `core:/tools/alerts` and `alerts:/`.
 - `ALERTS_API_TOKEN` is shared across `alerts:/` (server verification), `ops:/alerts` (homelab watchers), and `core:/tools/alerts` (Mac Studio CLI/watchdog). Rotate in all three together.
 - `GITHUB_TOKEN_PI_NEXTNODE` (read-only fine-grained PAT for `NextNodeSolutions/pi-nextnode`) is mirrored between `perso:/tools/github` and `accor:/tools/github` so both VMs auto-sync the shared NextNode harness. Rotate in both together.
+- The vmfactory broker (CT 178) cannot read `core`, so the `core:/homelab/reference` values it reads are copied to `broker:/homelab/reference`; `bash scripts/list-secret-names.sh broker main /homelab/reference` names them. After changing one in `core`, copy it again with `scripts/copy-secret.sh`.
 
 GitHub credentials by vault (all `main`, folder `/tools/github`):
 - `core`: `GITHUB_TOKEN` (org-scoped fine-grained PAT for NextNodeSolutions) is kept intentionally for admin use; do not delete it or copy it to a Pot VM.
