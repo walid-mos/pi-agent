@@ -26,7 +26,7 @@ For every Restic command targeting Hetzner over SFTP, always pin port 23 and `St
 SFTP_OPT="sftp.command=ssh -p 23 -i <ssh_key> -o UserKnownHostsFile=<known_hosts> -o StrictHostKeyChecking=yes -o BatchMode=yes <subuser>@<storage_box_host> -s sftp"
 ```
 
-When the local NAS mirror is intact and faster than downloading from Hetzner (for `pve-homelab` or `infisical`), copy the mirror directory to a temporary local path and pass `-r <local_copy>` to Restic; the repository password is identical.
+When using a NAS mirror of `pve-homelab` or `infisical`, copy the mirror directory to a temporary local path and pass `-r <local_copy>` to Restic. For `pbs-datastore`, mount the dedicated NFS share read-only from the authorized backup runner and use its `repo` directory with `restic --no-lock` after checking that backup and prune are idle.
 
 ## Restore personal files (selective or full)
 
