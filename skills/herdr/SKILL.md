@@ -28,9 +28,8 @@ If a command is missing or behaves differently from what you expect, read `hc <c
   user's wording does not match one name exactly, ask; do not add, rename or remove machines unless asked.
 - A new machine must first be reachable over SSH with a verified host key (see the `tailscale` skill and
   `~/.ssh/AGENTS.md`); an agent CLI on it gets its credentials through the `infisical` skill, never typed in a terminal.
-- Name every terminal you start and give it an exact scope. Clean up the terminals you started when the task ends,
-  except those the user wants to watch or keep: start those with `--outlive-parent` and, to show one, give it a tab
-  (`herdr-app do terminal.keep --terminal <id> --place tab`, see `herdr-app --skill`).
+- Name every terminal you start and give it an exact scope. Clean up the terminals you started when the task ends.
+  Keep work the user wants to return to in an independent tab. For hidden work that must outlive you, use `--outlive-parent`.
 - An agent you started that stops on a prompt: read the screen (`hc read`). A harmless prompt, as the global
   `AGENTS.md` defines it under Silent blockers (a trust dialog for a folder is one), is accepted at once with
   `hc keys`, without asking the user. Any other prompt is the user's: tell them which prompt it is and where, and
@@ -42,4 +41,22 @@ If a command is missing or behaves differently from what you expect, read `hc <c
   otherwise the Mac goes to sleep, which freezes the run and fails every test that measures time.
 - Before starting several heavy programs or agents at once, read `references/machine-load.md`: how much the
   machine can carry and what to do when it struggles.
-- Secrets follow the `infisical` skill: never type a secret into a terminal, a `send` or a task description.
+- Secrets follow the `infisical` skill. Keep secret values out of the terminal, `hc send` and task descriptions.
+
+## Launch agents the user needs to see
+
+From your pane in the local Herdr window, run [scripts/launch-agent.sh](scripts/launch-agent.sh) with `sh`. It needs
+`hc`, `herdr-app` and `jq`.
+
+```sh
+sh ~/.pi/agent/skills/herdr/scripts/launch-agent.sh split <name> pi [args...]
+sh ~/.pi/agent/skills/herdr/scripts/launch-agent.sh tab <name> pi [args...]
+```
+
+- Use `split` for a sub-agent the user needs to see or interact with, including a Pi that will call `ask_user_secret`.
+  It keeps the parent-child relationship and gives the child a side pane in your tab.
+- Use `tab` for an independent agent the user asked to start. It opens a named tab in your space and has its own lifetime.
+- Use plain `hc run --bg` for background workers that need no pane.
+
+The script resolves the caller from `HC_TERMINAL_ID` and keeps the selected workspace in place. Focus-based commands
+such as `terminal.keep`, `terminal.open` and `tab.new` without `--space` can use someone else's workspace.
