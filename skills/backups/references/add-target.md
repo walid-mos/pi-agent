@@ -13,7 +13,7 @@
 
 Read `HOMELAB_BACKUPS` (`bash ~/.pi/agent/skills/infisical/scripts/print-reference.sh HOMELAB_BACKUPS | jq .`) first.
 
-- **Reuse `pve-homelab`** when adding another Proxmox LXC or homelab service running on `pve` (same trust zone, same `runner_host`, daily + weekly schedule).
+- **Reuse Proxmox Backup Server** for a VM or container on `pve`. The all-guests Proxmox job already selects it. Use `pve-homelab` for independent application data or host configuration in the same trust zone.
 - **Reuse `nas-photos`** only when adding content inside the NAS share already covered by `HOMELAB_BACKUPS.repos["nas-photos"]`.
 - **Create a new isolated repository + Hetzner subaccount** when backing up another NAS share, a personal folder from macOS (documents, projects, archives), or a service hosted on a separate machine/trust zone. Never mix two hosts' credentials on one subaccount.
 
@@ -77,7 +77,7 @@ Read `HOMELAB_BACKUPS` (`bash ~/.pi/agent/skills/infisical/scripts/print-referen
 
 ## Add a homelab service or Proxmox LXC
 
-- **Stateless or config-only LXC on `pve`:** add its CTID to the weekly `vzdump` list in `/usr/local/sbin/backup-pve-homelab.sh`. Keep `vzdump` inside `(umask 022 && vzdump ... --mode snapshot --compress zstd --tmpdir /var/tmp ...)` and `chmod 600` the output archives.
+- **VM or LXC on `pve`:** check its first snapshot with `pvesm list <pbs-storage> --vmid <id>`. Inspect the guest configuration for mount points and disks that require separate coverage.
 - **Database-backed service (SQLite, PostgreSQL, etc.):** add a dedicated atomic dump step before Restic runs:
   - SQLite: `sqlite3 <db> ".backup '<staging>/db.sqlite3'"` + verify `sqlite3 '<staging>/db.sqlite3' 'PRAGMA integrity_check;'` equals `ok`. Also back up any signing keys, encryption keys, attachments, and systemd/container definitions.
   - PostgreSQL: `pg_dump` compressed with `gzip`, verified with `gzip -t` and end-of-dump marker check in the last 8 lines.

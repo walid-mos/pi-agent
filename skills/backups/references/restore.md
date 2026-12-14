@@ -6,7 +6,7 @@
 - Restore personal files (selective or full)
 - Restore Vaultwarden
 - Restore Infisical
-- Restore a Proxmox LXC or host configuration
+- Restore a Proxmox guest or host configuration
 - Recover from Hetzner ZFS read-only snapshots
 - Bare-metal disaster recovery (lost machine and SSH keys)
 
@@ -79,9 +79,11 @@ When the local NAS mirror is intact and faster than downloading from Hetzner (fo
    - `gzip -dc "$dump" | tail -n 8` contains the PostgreSQL dump-complete marker.
 3. Follow `~/.pi/agent/skills/infisical/references/operations.md` for the restore procedure: load into a fresh PostgreSQL volume with `psql -q -v ON_ERROR_STOP=1 -U infisical infisical`, supply the saved `ENCRYPTION_KEY` and `AUTH_SECRET` from Apple Passwords (without `ENCRYPTION_KEY`, restored secrets cannot be decrypted), and verify one secret's SHA-256 against expectations before destroying temporary files with `rm -P`.
 
-## Restore a Proxmox LXC or host configuration
+## Restore a Proxmox guest or host configuration
 
-- **Container (`pct restore`):** restore the desired `.tar.zst` archive from `pve-homelab` into `/var/tmp/lxc-restore`, then run:
+- **VM or LXC from PBS:** in Proxmox, open the PBS storage's Backups tab, select the snapshot and restore to a spare guest ID. For an isolated test, disable start on boot and disconnect all network interfaces before starting the copy. Verify the restored files or application data before cutover.
+- **Lost PBS datastore:** restore the `pbs-datastore` Restic snapshot into an empty staging directory using `restic restore --verify`. The restored datastore includes `.chunks`, VM and container indexes, and snapshot manifests. Install PBS on the recovery host, preserve the datastore's ownership for that instance, and examine `proxmox-backup-manager datastore create --help` for the installed version's reuse option before registering the restored directory. Verify the datastore in PBS and restore a guest under a spare ID before switching production storage.
+- **Historical LXC archive:** if the required snapshot predates PBS, look for a `vzdump` archive in `pve-homelab` and restore it from staging:
 
   ```sh
   pct restore <ctid> /var/tmp/lxc-restore/.../vzdump-lxc-<ctid>-*.tar.zst --storage local-lvm
@@ -112,5 +114,5 @@ SSH keys on `pve` and `mac-studio` are machine-local and are **not** required to
 1. On any clean machine with `restic` installed, sign in to the **Hetzner Cloud Console** (with the user's account + 2FA) and open the Storage Box.
 2. Reset the password of the needed subaccount — or install a newly generated ED25519 public key via `ssh -p 23 <subuser>@<host> install-ssh-key`.
 3. Copy the matching `RESTIC_PW_*` (and `ENCRYPTION_KEY` / `AUTH_SECRET` for Infisical) from **Apple Passwords** into a `0600` temporary file.
-4. Run `restic restore` directly from Hetzner (restore Infisical first to recover all other homelab secrets and `HOMELAB_BACKUPS`, then Vaultwarden, then Proxmox LXC and personal NAS archives).
+4. Run `restic restore` directly from Hetzner (restore Infisical first to recover all other homelab secrets and `HOMELAB_BACKUPS`, then Vaultwarden, then the Proxmox guest datastore and personal NAS archives).
 5. Destroy temporary password files with `rm -P` / `shred -u` once restored.

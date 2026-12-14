@@ -36,10 +36,11 @@ All offsite backups use 100% symmetric AES-256 encryption through Restic (AES-25
 
 ## Protected topology and monitoring
 
-The exact list of repositories, subaccounts, scripts, timers, LaunchAgents, local mirrors, and retention policies is in `HOMELAB_BACKUPS` (`core:/homelab/reference`). Three core scopes are maintained:
+The exact list of repositories, subaccounts, scripts, timers, LaunchAgents, local mirrors, and retention policies is in `HOMELAB_BACKUPS` (`core:/homelab/reference`). The scopes are:
 
 - **Personal NAS archives (`nas-photos`):** pulled on demand over read-only NFSv4 by Proxmox (`pve`) and pushed to its dedicated Hetzner subaccount with Restic; local copy remains on the NAS.
-- **Proxmox & Vaultwarden (`pve-homelab`):** daily atomic Vaultwarden backup (`db.sqlite3`, `rsa_key.pem`, `attachments/`, container config) + `/etc/pve` + weekly snapshot `vzdump` of the other LXC containers, pushed to its dedicated Hetzner subaccount and mirrored locally to the NAS via atomic `tar | ssh`.
+- **Proxmox & Vaultwarden (`pve-homelab`):** independent atomic Vaultwarden and Proxmox configuration backups, sent to Hetzner and mirrored to the NAS via atomic `tar | ssh`.
+- **Proxmox guest snapshots (`pbs-datastore`):** the all-guests Proxmox Backup Server job covers changing inventories automatically. Exclude the PBS server itself to avoid backing up the datastore into itself. Copy the datastore offsite as a stable filesystem view with encrypted Restic. Consult `HOMELAB_BACKUPS` for the actual destinations before removing an older backup path.
 - **Infisical (`infisical`):** daily validated PostgreSQL dump pushed from the Mac Studio to its dedicated Hetzner subaccount and mirrored locally to the NAS via atomic `tar | ssh`.
 
 Monitoring is split across two hosts to avoid a single point of failure: backup heartbeats and service health run on the dedicated `ops` LXC (`ops-backup-watch.timer` daily at 09:00 and `ops-health-watch.timer` every 15 min) and alert via the dedicated `alerts` LXC, while `mac-studio` runs a lightweight cross-watchdog (`local.pve-liveness-watch`, every 15 min) that alerts directly through `~/.pi/agent/skills/alerts/scripts/send-alert.sh` if Proxmox or the `alerts` LXC goes down.
