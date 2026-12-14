@@ -26,7 +26,7 @@ For every Restic command targeting Hetzner over SFTP, always pin port 23 and `St
 SFTP_OPT="sftp.command=ssh -p 23 -i <ssh_key> -o UserKnownHostsFile=<known_hosts> -o StrictHostKeyChecking=yes -o BatchMode=yes <subuser>@<storage_box_host> -s sftp"
 ```
 
-When using a NAS mirror of `pve-homelab` or `infisical`, copy the mirror directory to a temporary local path and pass `-r <local_copy>` to Restic. For `pbs-datastore`, mount the dedicated NFS share read-only from the authorized backup runner and use its `repo` directory with `restic --no-lock` after checking that backup and prune are idle.
+When using a NAS mirror of `pve-homelab` or `infisical`, copy the mirror directory to a temporary local path and pass `-r <local_copy>` to Restic. The encrypted Restic copy of `pbs-datastore` is on Hetzner.
 
 ## Restore personal files (selective or full)
 
@@ -48,11 +48,11 @@ When using a NAS mirror of `pve-homelab` or `infisical`, copy the mirror directo
 
 ## Restore Vaultwarden
 
-1. Restore the latest `pve-homelab` snapshot into a fresh staging directory (`umask 077`, e.g. `/tmp/vw-restore`):
+1. Use `restic ls` to find the `vaultwarden` directory in the selected `pve-homelab` snapshot. Restore that exact path into a fresh staging directory (`umask 077`, e.g. `/tmp/vw-restore`):
 
    ```sh
    restic -o "$SFTP_OPT" -r "<pve_homelab_repo>" --password-file "<pw_file>" \
-     restore latest --include "/var/tmp/homelab-backup-staging/vaultwarden" --target /tmp/vw-restore
+     restore latest --include "<vaultwarden_path_in_snapshot>" --target /tmp/vw-restore
    ```
 
 2. Verify the restored SQLite database before touching the container:
@@ -82,6 +82,7 @@ When using a NAS mirror of `pve-homelab` or `infisical`, copy the mirror directo
 ## Restore a Proxmox guest or host configuration
 
 - **VM or LXC from PBS:** in Proxmox, open the PBS storage's Backups tab, select the snapshot and restore to a spare guest ID. For an isolated test, disable start on boot and disconnect all network interfaces before starting the copy. Verify the restored files or application data before cutover.
+- **Lost Proxmox host with a surviving PBS disk:** fence the old host, revoke its initiator ACL in SAN Manager, and grant the replacement initiator access to the existing LUN recorded in `HOMELAB_BACKUPS`. Update the NAS firewall for the replacement host. Mount the existing ext4 filesystem by UUID and register its directory using the installed PBS version's datastore reuse option. Verify PBS ownership and filesystem identity before starting the service.
 - **Lost PBS datastore:** restore the `pbs-datastore` Restic snapshot into an empty staging directory using `restic restore --verify`. The restored datastore includes `.chunks`, VM and container indexes, and snapshot manifests. Install PBS on the recovery host, preserve the datastore's ownership for that instance, and examine `proxmox-backup-manager datastore create --help` for the installed version's reuse option before registering the restored directory. Verify the datastore in PBS and restore a guest under a spare ID before switching production storage.
 - **Historical LXC archive:** if the required snapshot predates PBS, look for a `vzdump` archive in `pve-homelab` and restore it from staging:
 
