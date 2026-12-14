@@ -35,8 +35,24 @@ This holds for a standalone HTML file and an HTML artifact too: several views in
 navigation, not one tall document. On NextNode, such a file starts from the template `nextnode-branding` names for it,
 with its components, never from blank HTML, which comes out as unstyled lists and bare links.
 
-Look at each view at 2560, 1440 and 800 px wide before calling a page done: a column pinned to one side only shows
-on a wide display, and at 1440 px the gap is small enough to miss.
+Look at each view at 2560, 1440, 800 and 390 px wide before calling a page done: a column pinned to one side only
+shows on a wide display, and at 1440 px the gap is small enough to miss.
+
+### Layout stability
+
+Unexpected layout shift is a harmful event (global `AGENTS.md`), never acceptable; only movement explicitly requested
+by the specification is allowed.
+
+- Reserve the scrollbar slot (`scrollbar-gutter: stable`) on `html` and every vertical scroll pane so switching between
+  tall and short tabs, routes or filtered lists never snaps the page sideways.
+- Reserve box geometry for media, charts, skeletons and async sections (`aspect-ratio`, explicit dimensions or
+  `min-height`) before data arrives.
+- Give live-updating values (ages, timers, counters, status badges) `font-variant-numeric: tabular-nums` and a reserved
+  `min-width` for their widest value so ticking digits never nudge neighbouring controls.
+- Keep shared chrome (`header`, `nav`, page title block, tablists) at the same alignment and height across sibling tabs
+  and routes.
+- Before calling a UI change done, run the layout-shift probe from the `web` skill across initial load, live/idle
+  updates and every tab, filter and route transition; any unexpected shift (`> 0`) blocks completion.
 
 ## Interface text
 

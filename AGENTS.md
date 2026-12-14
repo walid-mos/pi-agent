@@ -110,6 +110,10 @@ first, and report it.
   Harmless means a trust prompt for a folder of the user's machine, or a permission prompt for an action that
   destroys nothing, can be undone and reaches nobody outside the machine. A prompt for anything else stays the
   user's.
+- **Unexpected layout shift**: any visible jump of already-rendered UI elements (horizontal or vertical) on load,
+  during async or live updates, or across tab, filter or route transitions, unless the specification explicitly asks
+  for that movement. Reserve geometry ahead of time (`frontend`) and verify zero unexpected shift with the `web`
+  skill's layout-shift probe before declaring any UI change done.
 
 ## Secrets
 

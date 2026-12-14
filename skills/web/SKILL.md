@@ -151,6 +151,14 @@ in `scripts/`:
   captured by `e2e` at the same viewport and region. Zero changed RGBA pixels exits 0; any difference prints the
   changed region and writes a red overlay when `--out` is passed.
 
+## Checking layout stability
+
+Unexpected layout shift is a harmful event (global `AGENTS.md`). Run `scripts/check-layout-shift.mjs` (`node <this skill's directory>/scripts/check-layout-shift.mjs <report.json|-> [--allow <selector-substring>...]`) in the open `e2e` Chromium session before declaring a UI change done:
+
+1. Inject the self-contained probe from `scripts/check-layout-shift.mjs` (import `installLayoutShiftProbe`, or print it with `--probe`) via `run_code` (`page.evaluate`) as soon as the page loads.
+2. Call `probe.snapshot(label)` on the initial state, after an idle window for async or live updates, and after each tab, filter or route transition within the same viewport (run one probe per viewport).
+3. Pass `probe.finish()` JSON to `scripts/check-layout-shift.mjs`. It fails on any unsolicited `layout-shift` entry (`CLS > 0`) and on any persistent landmark or scroll-container jump (`> 0.5 px` on `html`, scroll panes, `header`, `nav`, `main`, `h1`, `[role="tablist"]` and topbar controls), catching interaction-triggered shifts that `hadRecentInput` hides. Pass `--allow <selector-substring>` only for movement explicitly requested by the specification, and note it in your report.
+
 ## The e2e command and repositories
 
 - The e2e tooling is pinned in `~/.config/pi/pi-vendor/packages/web-tools`, and `e2e` on the PATH is that install:
