@@ -32,11 +32,12 @@ Keep one line per identity. No secret values, no client IDs.
 | `nextnode-vm` | Universal Auth, TTL 1 h | `nextnode`, `nextnode-landing`, `nextnode-canary`, `nextnode-canary-hetzner`, `nextnode-elance-fit`, `nextnode-syneva` (Viewer) | nextnode VM (180), `~pot/.config/infisical/nextnode-vm.env` | 2026-12-09 |
 | `perso-vm` | Universal Auth, TTL 1 h | `perso` (Viewer) | perso VM (181), `~pot/.config/infisical/perso-vm.env` | 2026-12-09 |
 | `accor-vm` | Universal Auth, TTL 1 h | `accor`, `accor-product-data-apps` (Viewer) | accor VM (182), `~pot/.config/infisical/accor-vm.env` | 2026-12-09 |
+| `mac-backup-heartbeats-reader` | Universal Auth, TTL 1 h | `mac-backup-heartbeats` (Viewer) | Backup Mac, `~/.config/infisical/mac-backup-heartbeats.env` | 2026-12-15 |
 
 Copies of a secret in more than one vault:
 - `RESEND_API_KEY` of `nextnode-landing` (`prod`, root) is copied to `core:/tools/alerts` (Mac fallback in `send-alert.sh`) and to `alerts:/` (CT 176 mailer). After a rotation, copy it to both with `scripts/copy-secret.sh`.
 - `MAIL_FROM`, `MAIL_TO`, and `ALERT_LOGO_URL` are mirrored between `core:/tools/alerts` and `alerts:/`.
-- `ALERTS_API_TOKEN` is shared across `alerts:/` (server verification), `ops:/alerts` (homelab watchers), and `core:/tools/alerts` (Mac Studio CLI/watchdog). Rotate in all three together.
+- `ALERTS_API_TOKEN` is shared across `alerts:/` (server verification), `ops:/alerts` (homelab watchers), `core:/tools/alerts` (Mac watchdog), and `mac-backup-heartbeats:/` (scheduled backup confirmations). Rotate these copies together.
 - `GITHUB_TOKEN_PI_NEXTNODE` (read-only fine-grained PAT for `NextNodeSolutions/pi-nextnode`) is mirrored between `perso:/tools/github` and `accor:/tools/github` so both VMs auto-sync the shared NextNode harness. Rotate in both together.
 - The vmfactory broker (CT 178) cannot read `core`, so the `core:/homelab/reference` values it reads are copied to `broker:/homelab/reference`; `bash scripts/list-secret-names.sh broker main /homelab/reference` names them. After changing one in `core`, copy it again with `scripts/copy-secret.sh`.
 
