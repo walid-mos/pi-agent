@@ -6,14 +6,17 @@ fail() {
   exit 1
 }
 
-[ "$#" -ge 3 ] || fail 'Usage: launch-agent.sh split|tab NAME PROGRAM [ARG ...]'
+[ "$#" -ge 3 ] || fail 'Usage: launch-agent.sh split|orchestrator|tab NAME PROGRAM [ARG ...]'
 placement=$1
 name=$2
 shift 2
 [ -n "$name" ] && [ -n "$1" ] || fail 'Give the agent a name and a program.'
+# An orchestrator is a split child the dock pins above the other sub-agents; the label is what tells it apart.
+role=
 case "$placement" in
   split|tab) ;;
-  *) fail 'Choose split for a sub-agent or tab for an independent agent.' ;;
+  orchestrator) placement=split role=orchestrator ;;
+  *) fail 'Choose split for a sub-agent, orchestrator for a work-together orchestrator or tab for an independent agent.' ;;
 esac
 
 caller=${HC_TERMINAL_ID:-}
@@ -35,9 +38,9 @@ if [ "$placement" = split ]; then
   active_layout=$(printf '%s\n' "$status" | jq -er '.layout | strings | select(length > 0)') ||
     fail 'Herdr did not report an active layout.'
   if [ "$active_layout" = fleet-dock ]; then
-    exec hc run --bg --keep --name "$name" --parent "$caller" -- "$@"
+    exec hc run --bg --keep --name "$name" --parent "$caller" ${role:+--label herdr.role=$role} -- "$@"
   fi
-  exec hc run --bg --name "$name" --parent "$caller" \
+  exec hc run --bg --name "$name" --parent "$caller" ${role:+--label herdr.role=$role} \
     --label "herdr.space=$space" --label "herdr.tab=$tab" -- "$@"
 fi
 

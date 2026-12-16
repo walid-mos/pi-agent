@@ -25,7 +25,7 @@ a colleague, and what to do yourself are your judgment calls.
   it the user's goal and your terminal ID (`$HC_TERMINAL_ID`), and work under its direction:
 
 ```sh
-sh ~/.pi/agent/skills/herdr/scripts/launch-agent.sh split agy-orchestrator agy --model gemini-4-neon-high
+sh ~/.pi/agent/skills/herdr/scripts/launch-agent.sh orchestrator agy-orchestrator agy --model gemini-4-neon-high
 ```
 
 If `agy` is not installed (for example inside an isolated worker VM), skip orchestration and work normally.
