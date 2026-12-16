@@ -1,5 +1,13 @@
 # Vaults and machine identities
 
+## Contents
+
+- Model
+- Registry
+- Create a Universal Auth identity (API, user session)
+- Use it on the machine
+- Rotate or revoke
+
 ## Model
 
 | Zone | Machine | Identity | Vault |
@@ -33,6 +41,9 @@ Keep one line per identity. No secret values, no client IDs.
 | `perso-vm` | Universal Auth, TTL 1 h | `perso` (Viewer) | perso VM (181), `~pot/.config/infisical/perso-vm.env` | 2026-12-09 |
 | `accor-vm` | Universal Auth, TTL 1 h | `accor`, `accor-product-data-apps` (Viewer) | accor VM (182), `~pot/.config/infisical/accor-vm.env` | 2026-12-09 |
 | `mac-backup-heartbeats-reader` | Universal Auth, TTL 1 h | `mac-backup-heartbeats` (Viewer) | Backup Mac, `~/.config/infisical/mac-backup-heartbeats.env` | 2026-12-15 |
+| `ops-triage-reader` | Universal Auth, TTL 1 h | `ops-triage` (Viewer) | Ops triage LXC (CT 200), `/etc/ops-triage/pass-clef.env` (root) | 2026-12-15 |
+| `nextnode-ops-triage` | Universal Auth, TTL 1 h | `nextnode` (Viewer) | Ops triage LXC (CT 200), `/etc/ops-triage/pass-clef.env.pre-isolated` (root, inactive rollback) | 2026-12-16 |
+| `ops-triage-github-reader` | Universal Auth, TTL 1 h | `ops-triage-github` (Viewer) | Provisioned for CT 178 PR publisher (`/etc/ops-triage-pr-publisher/infisical.env`, undeployed) | 2026-12-16 |
 
 Copies of a secret in more than one vault:
 - `RESEND_API_KEY` of `nextnode-landing` (`prod`, root) is copied to `core:/tools/alerts` (Mac fallback in `send-alert.sh`) and to `alerts:/` (CT 176 mailer). After a rotation, copy it to both with `scripts/copy-secret.sh`.
@@ -40,6 +51,8 @@ Copies of a secret in more than one vault:
 - `ALERTS_API_TOKEN` is shared across `alerts:/` (server verification), `ops:/alerts` (homelab watchers), `core:/tools/alerts` (Mac watchdog), and `mac-backup-heartbeats:/` (scheduled backup confirmations). Rotate these copies together.
 - `GITHUB_TOKEN_PI_NEXTNODE` (read-only fine-grained PAT for `NextNodeSolutions/pi-nextnode`) is mirrored between `perso:/tools/github` and `accor:/tools/github` so both VMs auto-sync the shared NextNode harness. Rotate in both together.
 - The vmfactory broker (CT 178) cannot read `core`, so the `core:/homelab/reference` values it reads are copied to `broker:/homelab/reference`; `bash scripts/list-secret-names.sh broker main /homelab/reference` names them. After changing one in `core`, copy it again with `scripts/copy-secret.sh`.
+- `MAGPIE_KEY` of `nextnode:/magpie` is copied to `ops-triage:/magpie` so isolated triage workers reach Magpie without reading the broad `nextnode` vault. Rotate both copies together.
+- `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY` (`nextnode-agents` GitHub App) of `nextnode:/tools/github` are copied to `ops-triage-github:/tools/github` for CT 178 single-repo clone and Draft PR tokens. Rotate all copies together.
 
 GitHub credentials by vault (all `main`, folder `/tools/github`):
 - `core`: `GITHUB_TOKEN` (org-scoped fine-grained PAT for NextNodeSolutions) is kept intentionally for admin use; do not delete it or copy it to a Pot VM.
