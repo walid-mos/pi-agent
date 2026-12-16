@@ -54,7 +54,7 @@ sh ~/.pi/agent/skills/herdr/scripts/launch-agent.sh tab <name> pi [args...]
 ```
 
 - Use `split` for a sub-agent the user needs to see or interact with, including a Pi that will call `ask_user_secret`.
-  It keeps the parent-child relationship and gives the child a side pane in your tab.
+  It keeps the parent-child relationship. Fleet + dock shows the child in its dock; other layouts give it a side pane in your tab.
 - Use `tab` for an independent agent the user asked to start. It opens a named tab in your space and has its own lifetime.
 - Use plain `hc run --bg` for background workers that need no pane.
 

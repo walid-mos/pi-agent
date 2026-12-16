@@ -31,6 +31,12 @@ printf '%s\n' "$layout" | jq -e --arg space "$space" --arg tab "$tab" --arg call
 ' >/dev/null || fail 'The calling terminal has no pane in the local Herdr window. Open its pane first.'
 
 if [ "$placement" = split ]; then
+  status=$(herdr-app status) || fail 'Cannot read the active Herdr layout.'
+  active_layout=$(printf '%s\n' "$status" | jq -er '.layout | strings | select(length > 0)') ||
+    fail 'Herdr did not report an active layout.'
+  if [ "$active_layout" = fleet-dock ]; then
+    exec hc run --bg --keep --name "$name" --parent "$caller" -- "$@"
+  fi
   exec hc run --bg --name "$name" --parent "$caller" \
     --label "herdr.space=$space" --label "herdr.tab=$tab" -- "$@"
 fi
