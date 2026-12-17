@@ -30,33 +30,50 @@ bash <this skill's directory>/scripts/call-api.sh GET users/@me/guilds | jq '.[]
 bash <this skill's directory>/scripts/call-api.sh GET guilds/<guild_id>/channels \
   | jq '[.[] | {id, name, type, parent_id, position}] | sort_by(.position)'
 
-# Create a category (type 4) or text channel (type 0)
+# Create a category (type 4) with private overwrites so the Admin role never loses access
 bash <this skill's directory>/scripts/call-api.sh POST guilds/<guild_id>/channels \
   -H 'Content-Type: application/json' \
-  -d '{"name":"nextnode","type":0,"parent_id":"<category_id>"}'
+  -d '{"name":"GAMES","type":4,"permission_overwrites":[{"id":"<guild_id>","type":0,"allow":"0","deny":"1024"},{"id":"<admin_role_id>","type":0,"allow":"1024","deny":"0"},{"id":"<pot_role_id>","type":0,"allow":"1024","deny":"0"}]}'
+
+# Create a text channel (type 0) inside that category (inherits or repeats the same overwrites)
+bash <this skill's directory>/scripts/call-api.sh POST guilds/<guild_id>/channels \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"general","type":0,"parent_id":"<category_id>","permission_overwrites":[{"id":"<guild_id>","type":0,"allow":"0","deny":"1024"},{"id":"<admin_role_id>","type":0,"allow":"1024","deny":"0"},{"id":"<pot_role_id>","type":0,"allow":"1024","deny":"0"}]}'
 ```
 
-## Channel isolation for domain bots
+## Per-Pot sections and channel isolation
 
-Domain Pots (`nextnode`, `perso`, `accor`) share one Discord server only when channel permissions keep them strictly apart:
+Every Pot gets its own private section (category), not a single flat channel shared under another section:
 
-- Deny `VIEW_CHANNEL` (`"1024"`) for the `@everyone` role (whose role ID equals `<guild_id>`) on every private domain
-  category or channel, and grant an explicit allow overwrite only to the intended domain bot's role (or member ID).
-- Never grant `Administrator` (`"8"`), `Manage Roles` (`"268435456"`) or `Manage Channels` (`"16"`) to a domain Pot bot:
-  `Administrator` bypasses every channel deny overwrite, breaking domain isolation.
-- Apply overwrites with `PUT channels/<channel_id>/permissions/<overwrite_id>` (`type: 0` for a role, `type: 1` for a
-  member), passing decimal strings for `allow` and `deny`:
+- Create one dedicated role per Pot (convention: `Pots - <Name>`) and one private category (type `4`, uppercase name such
+  as `ADMIN`, `VIDEO`, `GAMES`).
+- Inside each Pot's category, create `#general` plus one text channel per domain, repository, project or account. Keep
+  child channels synced with the category's overwrites so new channels inherit the same isolation.
+- Deny `VIEW_CHANNEL` (`"1024"`) for the `@everyone` role (whose role ID equals `<guild_id>`), allow `VIEW_CHANNEL`
+  (`"1024"`) for the server's `Admin` role, and allow `VIEW_CHANNEL` (`"1024"`) only for that Pot's dedicated role (or
+  bot member ID).
+- Always include the `Admin` role allow overwrite in the same `POST` (or before denying `@everyone`). Without it, the
+  Discord Admin bot immediately loses visibility on the category or channel and cannot inspect, edit or delete it later.
+- Never grant `Administrator` (`"8"`), `Manage Roles` (`"268435456"`) or `Manage Channels` (`"16"`) to a Pot bot:
+  `Administrator` bypasses every channel deny overwrite, breaking isolation between Pots.
+- Apply individual overwrites with `PUT channels/<channel_id>/permissions/<overwrite_id>` (`type: 0` for a role,
+  `type: 1` for a member), passing decimal strings for `allow` and `deny`:
 
 ```sh
-# Hide a channel from @everyone (role ID == guild ID)
+# Allow the Admin role to keep visibility before or alongside denying @everyone
+bash <this skill's directory>/scripts/call-api.sh PUT "channels/<channel_id>/permissions/<admin_role_id>" \
+  -H 'Content-Type: application/json' \
+  -d '{"type":0,"allow":"1024","deny":"0"}'
+
+# Hide a category or channel from @everyone (role ID == guild ID)
 bash <this skill's directory>/scripts/call-api.sh PUT "channels/<channel_id>/permissions/<guild_id>" \
   -H 'Content-Type: application/json' \
   -d '{"type":0,"allow":"0","deny":"1024"}'
 
-# Allow one domain bot (member overwrite, type 1) to view, send and manage threads there
-bash <this skill's directory>/scripts/call-api.sh PUT "channels/<channel_id>/permissions/<bot_user_id>" \
+# Allow one Pot role (type 0) or bot member (type 1)
+bash <this skill's directory>/scripts/call-api.sh PUT "channels/<channel_id>/permissions/<pot_role_id>" \
   -H 'Content-Type: application/json' \
-  -d '{"type":1,"allow":"395137059904","deny":"0"}'
+  -d '{"type":0,"allow":"1024","deny":"0"}'
 ```
 
 ## Safe changes and Discord API traps
