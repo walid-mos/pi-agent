@@ -5,12 +5,13 @@ description: Our rules for administering the user's Discord server on demand fro
 
 # Discord admin: managing server channels, roles and bot permissions
 
-The Discord Admin bot is an on-demand REST tool used only from the user's Macs. It has no running daemon and no Pot VM:
-its token lives in Infisical (`core:/tools/discord/DISCORD_ADMIN_BOT_TOKEN`), which only the user's own session can read.
+Platform Ops handles on-demand REST administration from the user's Macs and the deployment board's Discord gateway.
+Its REST credential lives at `core:/tools/discord/DISCORD_ADMIN_BOT_TOKEN`. Use a separate application and credential
+for Pot Admin to keep its gateway independent of the deployment board.
 
 ## Calling the API
 
-Every Discord REST call goes through `scripts/call-api.sh METHOD PATH [curl args...]` (requires `bash`, `curl`, `infisical`
+From the user's Macs, call `scripts/call-api.sh METHOD PATH [curl args...]` (requires `bash`, `curl`, `infisical`
 and `jq`). `PATH` is relative to `https://discord.com/api/v10/`.
 
 - Load the local Infisical pointers automatically via `~/.config/infisical/core.env`. If that file is missing, stop and
@@ -54,8 +55,8 @@ Every Pot gets its own private section (category), not a single flat channel sha
   bot member ID).
 - Always include the `Admin` role allow overwrite in the same `POST` (or before denying `@everyone`). Without it, the
   Discord Admin bot immediately loses visibility on the category or channel and cannot inspect, edit or delete it later.
-- Never grant `Administrator` (`"8"`), `Manage Roles` (`"268435456"`) or `Manage Channels` (`"16"`) to a Pot bot:
-  `Administrator` bypasses every channel deny overwrite, breaking isolation between Pots.
+- Keep `Administrator` (`"8"`), `Manage Roles` (`"268435456"`) and `Manage Channels` (`"16"`) exclusive to
+  administration bots. `Administrator` bypasses channel permission overwrites.
 - Apply individual overwrites with `PUT channels/<channel_id>/permissions/<overwrite_id>` (`type: 0` for a role,
   `type: 1` for a member), passing decimal strings for `allow` and `deny`:
 
@@ -75,6 +76,16 @@ bash <this skill's directory>/scripts/call-api.sh PUT "channels/<channel_id>/per
   -H 'Content-Type: application/json' \
   -d '{"type":0,"allow":"1024","deny":"0"}'
 ```
+
+## Pot Admin
+
+- Give the dedicated Pot Admin application `Administrator` and place its managed role above the roles it must manage.
+  Verify the permission and role order on the live guild.
+- Store its bot token in the Pot's `/discord` vault folder. From that Pot, use `pots call discord` for REST operations
+  so the gateway holds the token.
+- Set `wakeFrom` to exact `discord:#<channel_id>` entries for the authorized text channels in `ADMIN`. An owner ID
+  entry matches their messages across the server. Keep administration channels restricted to the owner and explicit
+  delegates, and check the requester before acting on privileged instructions. `wakeFrom` controls activation.
 
 ## Safe changes and Discord API traps
 
