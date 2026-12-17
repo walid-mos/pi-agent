@@ -44,7 +44,7 @@ for repo in "$@"; do
     file=$(basename "$p")
     case "$file" in
       *.md) kebab "${file%.md}" || fail "$p: '$file' is not lowercase kebab-case" ;;
-      *) fail "$p: only <domain>-<verb>.md goes in prompts/" ;;
+      *) fail "$p: only <verb>.md goes in prompts/" ;;
     esac
   done
 

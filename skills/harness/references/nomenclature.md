@@ -15,7 +15,7 @@ skills/<skill>/assets/<name>.<extension>
 extensions/<extension>/index.ts
 extensions/<extension>/<module>.ts
 extensions/<extension>/<module>.test.ts
-prompts/<domain>-<verb>.md
+prompts/<verb>.md
 tests/<script>.test.sh
 ```
 
@@ -32,11 +32,13 @@ tests/<script>.test.sh
 - Every directory and file name is lowercase kebab-case with whole words (`copy-secret.sh`, not `cpsecret.sh`).
   `SKILL.md`, `AGENTS.md` and `README.md` keep the capitals their readers expect.
 - A skill is named after the tool when it holds our rules for one tool, otherwise after the activity. A skill, an
-  extension or a prompt of a `pi-<domain>` repository starts with `<domain>-`, or is `<domain>` alone, so that its
-  name shows where it comes from once it is loaded next to the public ones.
+  extension or a prompt of a `pi-<domain>` repository is named after what it does. The `<domain>-` prefix is not
+  required: use it when the name would otherwise be ambiguous next to the public ones, and drop it for a short
+  command typed often (`/on-hold`). A name must never equal a public resource's name.
 - A script is `<verb>-<object>`: its name says what running it does.
 - An extension is named after what it adds to Pi (`footer`, `claude-skills`).
-- A prompt is `<domain>-<verb>`, and its description names the skill it loads.
+- A prompt is `<verb>` or `<domain>-<verb>` (a short verb for a command typed often), and its description names the
+  skill it loads.
 
 ## Inside a `SKILL.md`
 
