@@ -33,7 +33,8 @@ a list, a feed, a table, a row of cards that scrolls sideways.
 
 This holds for a standalone HTML file and an HTML artifact too: several views inside the one file, switched by
 navigation, not one tall document. On NextNode, such a file starts from the template `nextnode-branding` names for it,
-with its components, never from blank HTML, which comes out as unstyled lists and bare links.
+with its components, never from blank HTML, which comes out as unstyled lists and bare links; it is packaged with that
+skill's bundler before publication.
 
 Look at each view at 2560, 1440, 800 and 390 px wide before calling a page done: a column pinned to one side only
 shows on a wide display, and at 1440 px the gap is small enough to miss.
@@ -171,9 +172,10 @@ label, laid out by hand, is the result the user rejects.
 ## Charts and dashboards
 
 Every chart is drawn with Recharts (https://recharts.org), a capability dependency, and with nothing else: no
-second chart library for one chart type or one page, no chart drawn by hand in SVG, sparklines included. One
+second chart library for one chart type or one page, no chart drawn by hand in CSS or SVG, sparklines included. One
 library is what makes every chart of a product look and behave alike. Never ECharts: the user rejected its look.
-When Recharts cannot draw what is asked, say so to the user.
+When Recharts cannot draw what is asked, say so to the user. On NextNode, every chart goes through `nextnode-branding`'s
+`<nn-chart>` element rather than calling Recharts directly.
 
 Write from the Recharts documentation, read each time.
 
