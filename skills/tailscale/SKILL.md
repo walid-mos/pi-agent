@@ -1,6 +1,6 @@
 ---
 name: tailscale
-description: Our rules for administering the user's tailnet through the Tailscale API - policy (ACL) changes with ETag and built-in tests, tag conventions, one-time tagged auth keys, second HTTPS service on an existing host, device tags and key expiry, SSH host aliases. Use when adding a machine or service to the tailnet, exposing a service on its own hostname, changing who can reach what, creating an auth key, retagging a device, or debugging tailnet access.
+description: Our rules for administering the user's tailnet through the Tailscale API - policy (ACL) changes with ETag and built-in tests, tag conventions, one-time tagged auth keys, second HTTPS service on an existing host, device tags and key expiry, SSH host aliases. Use when adding a machine or service to the tailnet, isolating a service on the tailnet, exposing a service on its own hostname, changing who can reach what, creating an auth key, retagging a device, or debugging tailnet access, even for a one-line change.
 ---
 
 # Tailscale: administering the tailnet
@@ -14,24 +14,39 @@ registry, addresses and IDs are read from Infisical (`core:/homelab/reference`),
 - Load the local Infisical pointers: `. ~/.config/infisical/core.env` (`INFISICAL_DOMAIN`, `INFISICAL_CORE_ID`, rendered by
   chezmoi from the machine's local data). If the file is missing, stop and ask the user.
 - Read the tag registry with the `infisical` skill's helper: `../infisical/scripts/print-reference.sh TAILSCALE_TAGS` (JSON `{tag: role}`).
-- Every API call goes through `scripts/call-api.sh METHOD PATH [curl args]`. The OAuth client secret comes from Infisical and
-  only lives in memory; the bearer token reaches curl through a file descriptor. The script prints `HTTP <code>` on stderr
-  and exits non-zero for any status >= 400. Never print the secret or the token.
+- Every API call goes through `scripts/call-api.sh METHOD PATH [curl args]` (needs `infisical`, `curl`, `jq`, and
+  `python3` for ACL writes). The OAuth client secret comes from Infisical and only lives in memory; the bearer token
+  reaches curl through a file descriptor. The script prints `HTTP <code>` on stderr and exits non-zero for any status
+  >= 400. On `POST`/`PUT` to `tailnet/-/acl`, it also requires `--data-binary @file` and `If-Match`, and refuses any
+  new key in `tagOwners` unless `TAILSCALE_ALLOW_NEW_TAGS` names the exact user-approved tag(s). Never print the secret
+  or the token.
 - Work in a temporary directory outside any repository (`d=$(mktemp -d)`): policy files are private homelab data.
 
 ## Tag conventions
 
-- A tag is the **identity of a role**, not of a machine. Create a new tag only when its access rules differ from every
-  existing tag; otherwise reuse the role tag (several machines can share it).
-- If one caller must reach one member of a tag but not another, write the rule per port or per host, not a new tag.
-- For private HTTPS on port 443, use `tag:services` with `tailscale serve`. The existing tailnet policy controls access.
-- When an HTTPS service needs Internet access, keep `tag:services`, add `tag:public`, and configure `tailscale funnel`
-  for the intended port and paths. The tag grants permission to use Funnel. Funnel publishes the configured endpoint.
-- Owners of every tag: `autogroup:admin` and the admin OAuth client's tag (the one owning the other homelab tags in
-  `tagOwners`, see the registry), so the agent can tag devices through the API. A tag must exist in `tagOwners`
-  **before** an auth key or a device can carry it.
-- Update `TAILSCALE_TAGS` in `core:/homelab/reference` in the same change (write the new JSON to a file, then
-  `infisical secrets set TAILSCALE_TAGS=@file ...`).
+- **The tag set is closed to existing roles**: never add a tag to `tagOwners` unless the user explicitly asked for it
+  or approved its exact name in this conversation. A task or plan asking to isolate a service or restrict its callers
+  does not authorize a new tag, because per-service tags proliferate and turn the policy into a host list.
+- **Never create a per-service, per-host, or per-container tag** (`tag:<service>`). A tag names a shared role carried
+  by multiple machines, not one machine or service.
+- **Private HTTPS on port 443**: reuse `tag:services` with `tailscale serve`. The existing tailnet policy controls
+  access.
+- **Restricted internal service (must not be reachable by Pots, workers, or other services)**: keep `tag:services`,
+  expose it on a non-443 port (`tailscale serve --bg --https=8443 http://127.0.0.1:<port>`), add `<service>-v4` and
+  `<service>-v6` to `hosts`, and write one host+port ACL rule from the intended caller(s) to `<service>-v4:8443` and
+  `<service>-v6:8443`. Existing `tag:agents`, `tag:workers`, and `tag:services` rules only grant `:443`, so they are
+  denied `:8443` without a new tag. If the service's own outbound tailnet traffic must also be narrower than
+  `tag:services:443`, filter outbound `tailscale0` traffic in guest `nftables` (note that `tailscale serve` intercepts
+  its inbound port in userspace netstack before `tailscale0`, so inbound access to that port is enforced by the
+  Tailscale ACL).
+- **Internet-facing HTTPS**: keep `tag:services`, add `tag:public`, and configure `tailscale funnel` for the intended
+  port and paths. The tag grants permission to use Funnel; Funnel publishes the configured endpoint.
+- **Only after the user explicitly approves a new role tag**: set its `tagOwners` to `autogroup:admin` and the admin
+  OAuth client's tag (the one owning the other homelab tags in `tagOwners`, see the registry) so the agent can tag
+  devices through the API, pass `TAILSCALE_ALLOW_NEW_TAGS=<tag>` on `POST tailnet/-/acl` (never set this variable
+  without explicit user approval of that exact tag name), and update `TAILSCALE_TAGS` in `core:/homelab/reference` in
+  the same change (`infisical secrets set TAILSCALE_TAGS=@file ...`). A tag must exist in `tagOwners` before an auth
+  key or a device can carry it.
 
 ## Policy change checklist
 
@@ -49,8 +64,10 @@ with `--data-binary @file` (`-d @file` strips newlines, so a `//` comment would 
       `{"src": "tag:<other>", "deny": ["tag:x:443"]}` for every other tag. A rule without tests is not done.
 - [ ] `scripts/call-api.sh POST tailnet/-/acl/validate -H 'Content-Type: application/hujson' --data-binary @"$d/p1.hujson"`
       returns `{}`.
-- [ ] Show the user the diff and get a go, unless the change was already approved in a plan.
+- [ ] Show the user the diff and get an explicit go before every `POST tailnet/-/acl`. A plan only pre-approves an ACL
+      edit if it contains the exact diff, and never pre-approves adding a new tag.
 - [ ] `scripts/call-api.sh POST tailnet/-/acl -H 'Content-Type: application/hujson' -H "If-Match: $etag" --data-binary @"$d/p1.hujson"`.
+      The script enforces `--data-binary @file`, `If-Match`, and blocks any unapproved new key in `tagOwners`.
 - [ ] Read back into `p1.readback` and `cmp` it with `p1.hujson`; record the new ETag. Tailscale may re-wrap long lines:
       if `cmp` differs, compare the parsed content (comments and trailing commas stripped) before concluding.
 - [ ] Test real access for the callers concerned (curl through the tailnet, SSH). Deny paths are covered by the tests.
