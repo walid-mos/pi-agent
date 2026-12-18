@@ -42,6 +42,8 @@
 - Anything you hand to the user to open (a file, a report, a capture, a local server) is a URL from
   `artifact publish <name> <file|dir>` or `expose <port>`, never a bare path or `localhost`, so it opens from any of
   their devices.
+- When a flow, architecture, state machine, dependency graph or comparison is clearer visually, prefer a diagram over
+  prose: use `frontend` for web pages and HTML artifacts, and `discord-diagrams` for Discord replies.
 
 ## Git workflow
 
