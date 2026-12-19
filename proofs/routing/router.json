@@ -218,7 +218,7 @@
   "members": [
    "inco/glm-5.3-flash:fast",
    "claude/claude-sonnet-5-5",
-   "claude/claude-opus-5-5"
+   "agy-tui/gemini-helium"
   ],
   "routing": "order"
  },
@@ -227,7 +227,7 @@
   "name": "quick",
   "members": [
    "inco/deepseek-v4.1-flash:fast",
-   "inco/glm-5.3-flash:fast",
+   "agy-tui/gemini-helium",
    "codex/gpt-6.2-sol"
   ],
   "routing": "order"
@@ -237,7 +237,7 @@
   "name": "mini",
   "members": [
    "codex/gpt-6-luna",
-   "agy-tui/gemini-4-hydrogen"
+   "agy-tui/gemini-helium"
   ],
   "routing": "order"
  }

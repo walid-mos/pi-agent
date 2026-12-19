@@ -220,11 +220,11 @@ function $backups_of(_t_0) {
   } else if (_t_0.$ === "Search") {
     return {$: "Con", "head": {$: "Sol"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
   } else if (_t_0.$ === "QuickBuild") {
-    return {$: "Con", "head": {$: "Sonnet"}, "tail": {$: "Con", "head": {$: "Opus"}, "tail": {$: "Nil"}}};
+    return {$: "Con", "head": {$: "Sonnet"}, "tail": {$: "Con", "head": {$: "Helium"}, "tail": {$: "Nil"}}};
   } else if (_t_0.$ === "Quick") {
-    return {$: "Con", "head": {$: "Glm"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
+    return {$: "Con", "head": {$: "Helium"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
   } else {
-    return {$: "Con", "head": {$: "Hydrogen"}, "tail": {$: "Nil"}};
+    return {$: "Con", "head": {$: "Helium"}, "tail": {$: "Nil"}};
   }
 }
 
@@ -300,7 +300,7 @@ function $ref_of(_m_0) {
   } else if (_m_0.$ === "Luna") {
     return "codex/gpt-6-luna";
   } else {
-    return "agy-tui/gemini-4-hydrogen";
+    return "agy-tui/gemini-helium";
   }
 }
 

@@ -226,7 +226,7 @@ def same_model(a: Policy.Model, b: Policy.Model) -> Bool:
       True{}
     case Policy.Luna{} Policy.Luna{}:
       True{}
-    case Policy.Hydrogen{} Policy.Hydrogen{}:
+    case Policy.Helium{} Policy.Helium{}:
       True{}
     case _ _:
       False{}
@@ -324,8 +324,86 @@ law quick_build_uses_glm_then_sonnet:
 law search_uses_glm_then_sol:
   {Bool.and(same_model(Policy.primary_of(Policy.Search{}), Policy.Glm{}), same_model(first_backup(Policy.backups_of(Policy.Search{})), Policy.Sol{})) == True{} : Bool}
 
-law mini_uses_luna_then_hydrogen:
-  {Policy.members_of_target(Policy.Mini{}) == [Policy.Luna{}, Policy.Hydrogen{}] : List<&2, Policy.Model>}
+# --- Every target group keeps at least two distinct non-Inco providers (Codex, Claude, Agy) so a single
+# --- subscription exhaustion (such as the Dec 19 Codex 100% outage on group/quick) cannot take a group down
+# --- while Inco is disabled.
+
+def is_codex(m: Policy.Model) -> Bool:
+  match m:
+    case Policy.Sol{}:
+      True{}
+    case Policy.Luna{}:
+      True{}
+    case _:
+      False{}
+
+def is_claude(m: Policy.Model) -> Bool:
+  match m:
+    case Policy.Sonnet{}:
+      True{}
+    case Policy.Opus{}:
+      True{}
+    case Policy.Fable{}:
+      True{}
+    case _:
+      False{}
+
+def is_agy(m: Policy.Model) -> Bool:
+  match m:
+    case Policy.Neon{}:
+      True{}
+    case Policy.Helium{}:
+      True{}
+    case _:
+      False{}
+
+def has_codex(ms: List<&2, Policy.Model>) -> Bool:
+  match ms:
+    case Nil{}:
+      False{}
+    case Con{m, rest}:
+      Bool.or(is_codex(m), has_codex(rest))
+
+def has_claude(ms: List<&2, Policy.Model>) -> Bool:
+  match ms:
+    case Nil{}:
+      False{}
+    case Con{m, rest}:
+      Bool.or(is_claude(m), has_claude(rest))
+
+def has_agy(ms: List<&2, Policy.Model>) -> Bool:
+  match ms:
+    case Nil{}:
+      False{}
+    case Con{m, rest}:
+      Bool.or(is_agy(m), has_agy(rest))
+
+def at_least_two(a: Bool, b: Bool, c: Bool) -> Bool:
+  match a b c:
+    case True{} True{} _:
+      True{}
+    case True{} False{} True{}:
+      True{}
+    case False{} True{} True{}:
+      True{}
+    case _ _ _:
+      False{}
+
+def target_has_two_non_inco_providers(+t: Policy.Target) -> Bool:
+  at_least_two(
+    has_codex(Policy.members_of_target(t)),
+    has_claude(Policy.members_of_target(t)),
+    has_agy(Policy.members_of_target(t)))
+
+law every_target_survives_single_provider_outage:
+  for target: Policy.Target
+  {target_has_two_non_inco_providers(target) == True{} : Bool}
+
+law quick_uses_deepseek_then_helium:
+  {Bool.and(same_model(Policy.primary_of(Policy.Quick{}), Policy.Deepseek{}), same_model(first_backup(Policy.backups_of(Policy.Quick{})), Policy.Helium{})) == True{} : Bool}
+
+law mini_uses_luna_then_helium:
+  {Policy.members_of_target(Policy.Mini{}) == [Policy.Luna{}, Policy.Helium{}] : List<&2, Policy.Model>}
 
 law magpie_picks_the_reasoning:
   {effort_of(Policy.router()) == Policy.Auto{} : Policy.Effort}

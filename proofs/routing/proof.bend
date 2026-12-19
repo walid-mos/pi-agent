@@ -629,7 +629,31 @@ def Laws.quick_build_uses_glm_then_sonnet():
 def Laws.search_uses_glm_then_sol():
   {==}
 
-def Laws.mini_uses_luna_then_hydrogen():
+def Laws.every_target_survives_single_provider_outage(target):
+  match target:
+    case Policy.Write{}:
+      {==}
+    case Policy.FrontendBuild{}:
+      {==}
+    case Policy.Build{}:
+      {==}
+    case Policy.Think{}:
+      {==}
+    case Policy.Review{}:
+      {==}
+    case Policy.Search{}:
+      {==}
+    case Policy.QuickBuild{}:
+      {==}
+    case Policy.Quick{}:
+      {==}
+    case Policy.Mini{}:
+      {==}
+
+def Laws.quick_uses_deepseek_then_helium():
+  {==}
+
+def Laws.mini_uses_luna_then_helium():
   {==}
 
 def Laws.magpie_picks_the_reasoning():

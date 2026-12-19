@@ -10,7 +10,7 @@ type Model is Data:
   Fable{}
   Neon{}
   Luna{}
-  Hydrogen{}
+  Helium{}
 
 # Named failover groups routed to by group/router.
 type Target is Data:
@@ -154,11 +154,11 @@ def backups_of(t: Target) -> List<&2, Model>:
     case Search{}:
       [Sol{}, Opus{}]
     case QuickBuild{}:
-      [Sonnet{}, Opus{}]
+      [Sonnet{}, Helium{}]
     case Quick{}:
-      [Glm{}, Sol{}]
+      [Helium{}, Sol{}]
     case Mini{}:
-      [Hydrogen{}]
+      [Helium{}]
 
 def members_of_target(+t: Target) -> List<&2, Model>:
   primary_of(t) <> backups_of(t)
@@ -229,8 +229,8 @@ def ref_of(m: Model) -> String:
       "agy-tui/gemini-4-neon"
     case Luna{}:
       "codex/gpt-6-luna"
-    case Hydrogen{}:
-      "agy-tui/gemini-4-hydrogen"
+    case Helium{}:
+      "agy-tui/gemini-helium"
 
 # Effort suffix attached to a member inside a specific group in providers.json.
 def member_suffix(t: Target, m: Model) -> String:
