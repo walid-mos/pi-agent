@@ -66,9 +66,9 @@ Reserve plain `hc run --bg` for quick, short-lived calls that do not need a pane
 unless the user asks for an independent top-level tab.
 - **Keep colleagues interactive and persistent**: never use one-shot print modes (`-p`). Reuse a colleague for
   follow-ups, review fixes, and adjacent tasks in its area instead of rebuilding context from scratch.
-- **Offload heavy Pi work to pool workers**: when the local machine is under load or running parallel heavy builds or
-  e2e suites on a clean pushed repo, launch the Pi colleague via `vmfactory pi --pool` inside `launch-agent.sh split`
-  (see `nextnode-vmfactory`) so compute runs on a worker VM while the pane stays attached to Herdr.
+- **Offload heavy Pi work to pool workers**: when the local machine is busy with builds or e2e suites, launch the Pi
+  colleague via `vmfactory pi --vm=<domain>` inside `launch-agent.sh split` so compute runs on a worker VM while the
+  pane stays attached to Herdr. Include `--repo <owner/name>` for a checkout of the remote default branch.
 - **Brief clearly**: for rich tasks, write the brief to a scratch file and send `"Read <path> completely and execute..."`
   once the colleague is ready (`hc wait <name>` then `hc send <name> ...`). State the colleague's exact scope and
   off-limits files, forbid nested subagents unless asked, require local commits only, and ask it to report via
