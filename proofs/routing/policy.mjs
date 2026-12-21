@@ -233,6 +233,22 @@ function $members_of_target(_t_0) {
   return {$: "Con", "head": $$primary_of(_t_0), "tail": $$backups_of(_t_0)};
 }
 
+function $orchestrate_group_id() {
+  return "orchestrate";
+}
+
+function $orchestrate_members() {
+  return {$: "Con", "head": {$: "Neon"}, "tail": {$: "Nil"}};
+}
+
+function $orchestrate_member_suffix(_m_0) {
+  if (_m_0.$ === "Neon") {
+    return ":high";
+  } else {
+    return "";
+  }
+}
+
 function $intent_sure() {
   return 50;
 }
@@ -653,6 +669,9 @@ const $$members_of_target = $members_of_target;export default {
   "primary_of": run_lib((a0) => run_loop($primary_of(a0)), 1),
   "backups_of": run_lib((a0) => run_loop($backups_of(a0)), 1),
   "members_of_target": run_lib((a0) => run_loop($members_of_target(a0)), 1),
+  "orchestrate_group_id": run_lib(() => str_out(run_loop($orchestrate_group_id())), 0),
+  "orchestrate_members": run_lib(() => run_loop($orchestrate_members()), 0),
+  "orchestrate_member_suffix": run_lib((a0) => str_out(run_loop($orchestrate_member_suffix(a0))), 1),
   "intent_sure": run_lib(() => run_loop($intent_sure()), 0),
   "token_limit_value": run_lib((a0) => str_out(run_loop($token_limit_value(a0))), 1),
   "model_context_cap": run_lib((a0) => str_out(run_loop($model_context_cap(a0))), 1),

@@ -70,4 +70,12 @@ const targetGroups = targets.map((t) => {
   };
 });
 
-process.stdout.write(JSON.stringify([routerGroup, ...targetGroups], null, 1) + "\n");
+const orchestrateId = policy.orchestrate_group_id();
+const orchestrateGroup = {
+  id: orchestrateId,
+  name: orchestrateId,
+  members: list(policy.orchestrate_members()).map((m) => `${policy.ref_of(m)}${policy.orchestrate_member_suffix(m)}`),
+  routing: "order",
+};
+
+process.stdout.write(JSON.stringify([routerGroup, ...targetGroups, orchestrateGroup], null, 1) + "\n");

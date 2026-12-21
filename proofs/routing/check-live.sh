@@ -30,7 +30,8 @@ node --input-type=module - "$scratch/live.json" router.json <<'EOF'
 import fs from "node:fs";
 const sorted = (x) => Array.isArray(x) ? x.map(sorted)
   : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted(x[k])])) : x;
-const [live, want] = process.argv.slice(2).map((f) => JSON.stringify(sorted(JSON.parse(fs.readFileSync(f, "utf8"))), null, 1));
+const byId = (arr) => [...arr].sort((a, b) => a.id.localeCompare(b.id));
+const [live, want] = process.argv.slice(2).map((f) => JSON.stringify(sorted(byId(JSON.parse(fs.readFileSync(f, "utf8")))), null, 1));
 if (live !== want) {
   console.error("Router groups on the gateway differ from router.json.\n--- gateway\n" + live + "\n--- router.json\n" + want);
   process.exit(1);

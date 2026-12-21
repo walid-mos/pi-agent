@@ -661,3 +661,30 @@ def Laws.magpie_picks_the_reasoning():
 
 def Laws.intent_sure_is_50():
   {==}
+
+def Laws.orchestrate_is_neon_only_high_no_fallback():
+  {==}
+
+def Laws.orchestrate_excluded_from_router_targets(target):
+  match target:
+    case Policy.Write{}:
+      {==}
+    case Policy.FrontendBuild{}:
+      {==}
+    case Policy.Build{}:
+      {==}
+    case Policy.Think{}:
+      {==}
+    case Policy.Review{}:
+      {==}
+    case Policy.Search{}:
+      {==}
+    case Policy.QuickBuild{}:
+      {==}
+    case Policy.Quick{}:
+      {==}
+    case Policy.Mini{}:
+      {==}
+
+def Laws.orchestrate_excluded_from_router_members_and_rules():
+  {==}

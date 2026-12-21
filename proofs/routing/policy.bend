@@ -163,6 +163,20 @@ def backups_of(t: Target) -> List<&2, Model>:
 def members_of_target(+t: Target) -> List<&2, Model>:
   primary_of(t) <> backups_of(t)
 
+# Standalone orchestration group (outside Target and group/router): Neon-only, pinned to high effort, no fallback.
+def orchestrate_group_id() -> String:
+  "orchestrate"
+
+def orchestrate_members() -> List<&2, Model>:
+  [Neon{}]
+
+def orchestrate_member_suffix(m: Model) -> String:
+  match m:
+    case Neon{}:
+      ":high"
+    case _:
+      ""
+
 # Percent: an intent counts when the classifier is at least this sure.
 def intent_sure() -> Nat:
   50n

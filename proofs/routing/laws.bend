@@ -410,3 +410,42 @@ law magpie_picks_the_reasoning:
 
 law intent_sure_is_50:
   {Policy.intent_sure() == 50n : Nat}
+
+# --- Standalone group/orchestrate: Neon-only at high effort with no fallback, and excluded from group/router.
+
+def targets_have_group_id(targets: List<&2, Policy.Target>, +id: String) -> Bool:
+  match targets:
+    case Nil{}:
+      False{}
+    case Con{t, rest}:
+      Bool.or(String.eq(Policy.group_id_of(t), id), targets_have_group_id(rest, id))
+
+def rules_use_group_id(rules: List<&2, Policy.Rule>, +id: String) -> Bool:
+  match rules:
+    case Nil{}:
+      False{}
+    case Con{Policy.Rule{cond, use, effort}, rest}:
+      Bool.or(String.eq(Policy.group_id_of(use), id), rules_use_group_id(rest, id))
+
+def is_neon_only(ms: List<&2, Policy.Model>) -> Bool:
+  match ms:
+    case Con{Policy.Neon{}, Nil{}}:
+      True{}
+    case _:
+      False{}
+
+law orchestrate_is_neon_only_high_no_fallback:
+  {Bool.and(
+    is_neon_only(Policy.orchestrate_members()),
+    String.eq(Policy.orchestrate_member_suffix(Policy.Neon{}), ":high")) == True{} : Bool}
+
+law orchestrate_excluded_from_router_targets:
+  for target: Policy.Target
+  {String.eq(Policy.group_id_of(target), Policy.orchestrate_group_id()) == False{} : Bool}
+
+law orchestrate_excluded_from_router_members_and_rules:
+  {Bool.or(
+    String.eq(Policy.orchestrate_group_id(), "router"),
+    Bool.or(
+      targets_have_group_id(members_of(Policy.router()), Policy.orchestrate_group_id()),
+      rules_use_group_id(rules_of(Policy.router()), Policy.orchestrate_group_id()))) == False{} : Bool}

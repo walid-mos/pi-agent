@@ -240,5 +240,13 @@
    "agy-tui/gemini-helium"
   ],
   "routing": "order"
+ },
+ {
+  "id": "orchestrate",
+  "name": "orchestrate",
+  "members": [
+   "agy-tui/gemini-4-neon:high"
+  ],
+  "routing": "order"
  }
 ]
