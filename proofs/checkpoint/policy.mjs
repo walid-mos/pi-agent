@@ -83,11 +83,12 @@ const f32_round = function f32_round(s) {
 };
 
 const char_new = function char_new(c) {
-  return c < 55296 || c >= 57344 && c <= 1114111 ? String.fromCodePoint(c) : String.fromCharCode(56320, c >>> 22, c >>> 11 & 2047, c & 2047);
+  return c < 55296 ? String.fromCharCode(c) : c >= 57344 && c <= 1114111 ? String.fromCodePoint(c) : String.fromCharCode(56320, c >>> 22, c >>> 11 & 2047, c & 2047);
 };
 
 function char_len(s, at = 0) {
-  return s[at] === "\uDC00" ? 4 : s.codePointAt(at) > 0xFFFF ? 2 : 1;
+  const c = s.codePointAt(at);
+  return c === 0xDC00 ? 4 : c > 0xFFFF ? 2 : 1;
 }
 
 function char_code(s) {
@@ -130,9 +131,9 @@ function array_node(a, b) {
   return a.concat(b);
 }
 
-function array_rmw(a, i, f) {
-  const old = a[i %= a.length];
-  a[i] = f(old);
+function array_swap(a, i, v) {
+  const old = a[i &= a.length - 1];
+  a[i] = v;
   return tup_new(a, old);
 }
 

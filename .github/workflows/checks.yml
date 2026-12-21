@@ -27,11 +27,11 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           curl -fsSL --max-time 120 https://github.com/twpayne/chezmoi/releases/download/v2.74.2/chezmoi_2.74.2_linux_amd64.tar.gz -o chezmoi.tar.gz
-          curl -fsSL --max-time 120 https://github.com/bendlang/bend/releases/download/v2.0.40/bend-2.0.40-linux-x64.tar.gz -o bend.tar.gz
+          curl -fsSL --max-time 120 https://github.com/bendlang/bend/releases/download/v2.0.41/bend-2.0.41-linux-x64.tar.gz -o bend.tar.gz
           curl -fsSL --max-time 300 https://github.com/leanprover/lean4/releases/download/v4.34.0/lean-4.34.0-linux.tar.zst -o lean.tar.zst
           sha256sum --check <<'EOF'
           5f2024119a1860f18f2243b892dd43a79f0fefe2ebef9786ee143f4d5fd69ccb  chezmoi.tar.gz
-          c9ff8d67bd903fb6ad9a26b43d8a62c01021de82a44d55ce4a3dcd4732113d6b  bend.tar.gz
+          dd76436bd4f9fca944ca3a9afe5c4bfeb1d0049ec82186f174da470ffb73e25b  bend.tar.gz
           caaa98356098c85dc0fcbbd28e1ec66f39eb6551829972b752ff20e1286b646b  lean.tar.zst
           EOF
           mkdir chezmoi
