@@ -1,7 +1,6 @@
 #!/bin/sh
-# Compare the gateway's router groups and per-model context caps with policy.bend, then replay Pi's turns logged
-# since providers.json last changed through the proven served_model(): a mismatch means Magpie does not behave as
-# policy.bend models it.
+# Compare the gateway's router groups and model context caps with policy.bend, then check Pi routing decisions
+# logged since providers.json last changed.
 set -eu
 cd "$(dirname "$0")"
 
@@ -73,14 +72,15 @@ for p in sorted(glob.glob(root + \"/routing/*.jsonl*\")):
                 continue
             r = d.get(\"rule\") or {}
             a = d.get(\"affinity\") or {}
-            u = (d.get(\"usage\") or [{}])[0]
-            t = (d.get(\"tries\") or [{}])[-1]
-            sent = \"%s/%s\" % (u[\"provider\"], u[\"model\"]) if u else \"%s/%s\" % (t.get(\"id\"), t.get(\"model\"))
-            print(json.dumps({\"time\": d.get(\"time\"), \"session\": d.get(\"session\"), \"turn\": r.get(\"turn\"),
+            order = [{\"ref\": \"%s/%s\" % (x[\"provider\"], x[\"model\"]), \"via\": x[\"via\"]}
+                     for x in d.get(\"order\") or []]
+            attempts = [\"%s/%s\" % (x[\"id\"], x[\"model\"]) for x in d.get(\"tries\") or []]
+            print(json.dumps({\"time\": d[\"time\"], \"turn\": r.get(\"turn\"),
                 \"use\": r.get(\"use\"), \"when\": r.get(\"when\"), \"tokens\": r.get(\"tokens\"), \"compact\": r.get(\"compact\"),
-                \"effort\": d.get(\"effort\"), \"classified\": r.get(\"classified\"), \"tries\": len(d.get(\"tries\") or []),
-                \"model\": sent, \"inside\": bool(a.get(\"within\") or r.get(\"held\")),
-                \"capped\": [\"%s/%s\" % (x.get(\"provider\"), x.get(\"model\")) for x in d.get(\"left\") or [] if x.get(\"capped\")]}))
+                \"effort\": d.get(\"effort\"), \"classified\": r.get(\"classified\"),
+                \"inside\": bool(a.get(\"within\") or r.get(\"held\")), \"affinity\": a.get(\"why\"),
+                \"keptProvider\": a.get(\"last\") if a.get(\"kept\") else None,
+                \"order\": order, \"attempts\": attempts}))
 print(json.dumps({\"since\": since_iso}))
 "' > "$scratch/turns.jsonl"
 node replay.mjs < "$scratch/turns.jsonl"

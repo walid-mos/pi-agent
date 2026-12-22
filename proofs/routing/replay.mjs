@@ -1,28 +1,29 @@
-// Replays Pi's logged group/router turns (JSON lines from check-live.sh on stdin) through the proven served_model()
-// and fails on any turn Magpie sent elsewhere. A turn whose first try failed over, or whose model Magpie set aside
-// because its account was at its quota cap, is counted, not compared, and so are the later requests of that turn:
-// served_model() says where a turn goes first after applying rules and per-model context caps. Requests inside a
-// turn that began before the window are counted, not compared, since the turn's target is unknown.
+// Check Magpie's rule, first candidate and actual attempts separately. The gateway records account affinity and
+// the candidates it could plan for each request. The Bend policy supplies the rules and configured model order.
 import fs from "node:fs";
 import policy from "./policy.mjs";
 
-const TARGETS = ["Write", "ThreeD", "FrontendBuild", "Build", "Think", "Review", "Search", "QuickBuild", "Quick", "Mini"];
-const INTENTS = ["Plan", "Gen3D", "Frontend", "BigCode", "CodeReview", "Investigate", "SmallCode", "Lookup"];
+const list = (value) => value.$ === "Nil" ? [] : [value.head, ...list(value.tail)];
+const router = policy.router();
+const rules = list(router.rules);
+const members = new Map([router.first, ...list(router.rest)].map((target) => [
+  policy.group_id_of(target), list(policy.members_of_target(target)).map((model) => policy.ref_of(model)),
+]));
+const intentByText = new Map(rules.filter(({ cond }) => cond.intent).map(({ cond: { intent } }) => [
+  policy.text_of(intent), intent,
+]));
 const HIGH_EFFORTS = new Set(["high", "xhigh", "max"]);
-const targetByGroup = new Map(TARGETS.map(($) => [`group/${policy.group_id_of({ $ })}`, { $ }]));
-const targetByPrimaryRef = new Map();
-for (const $ of TARGETS) {
-  const ref = policy.ref_of(policy.primary_of({ $ }));
-  if (!targetByPrimaryRef.has(ref)) targetByPrimaryRef.set(ref, { $ });
-}
-const intentByText = new Map(INTENTS.map(($) => [policy.text_of({ $ }), { $ }]));
+const modelCaps = new Map(list(policy.capped_models()).map((model) => [
+  policy.ref_of(model), Number(policy.model_context_cap(model)),
+]));
 const MAX_40K = Number(policy.token_limit_value({ $: "Max40k" }));
 const MAX_60K = Number(policy.token_limit_value({ $: "Max60k" }));
 const MAX_100K = Number(policy.token_limit_value({ $: "Max100k" }));
 const INCO_CAP = Number(policy.model_context_cap({ $: "Glm" }));
 
 const lines = fs.readFileSync(0, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-const { since } = lines.pop();
+const { since } = lines.pop() ?? {};
+if (!since || lines.length === 0) throw new Error("replay.mjs: no Pi routing records in the verification window");
 
 const sizeOf = (tokens) => {
   const n = tokens ?? 0;
@@ -69,52 +70,65 @@ const turnOf = (rec) => {
   };
 };
 
-const turnTarget = new Map(); // `${session} ${turn}` -> target of the turn's first request
-const lastTarget = new Map(); // session -> target of its latest turn
-const failedOver = new Set(); // keys of turns that failed over or skipped a capped model
-const count = { turns: 0, matched: 0, failover: 0, unknownHistory: 0, inside: 0 };
+const count = { starts: 0, continuations: 0, checkedPriority: 0, absentGroup: 0, noAttempts: 0, affinity: 0, retries: 0 };
+const skipped = new Map();
 const wrong = [];
 for (const rec of lines) {
-  const key = `${rec.session} ${rec.turn}`;
-  if (rec.inside && !turnTarget.has(key)) { count.inside++; continue; }
-  if (turnTarget.has(key)) {
-    count.inside++;
-    if (rec.tries === 1 && !failedOver.has(key)) {
-      const wantInside = policy.ref_of(policy.served_model(policy.router(), {
-        $: "Inside",
-        target: turnTarget.get(key),
-        size: sizeOf(rec.tokens),
-      }));
-      if (rec.model !== wantInside && !rec.capped.includes(wantInside)) {
-        wrong.push(`${rec.time} inside turn ${rec.turn}: Magpie sent ${rec.model}, served_model() says ${wantInside}`);
-      }
+  const { order, attempts, keptProvider } = rec;
+  const first = order[0];
+  const mismatch = (message) => wrong.push(`${rec.time} turn ${rec.turn}: ${message}`);
+
+  // Turn numbers can repeat within a session. Only the gateway's continuation markers identify a held turn.
+  if (rec.inside) count.continuations++;
+  else {
+    count.starts++;
+    const found = policy.find(router.rules, turnOf(rec));
+    const group = found.$ === "Found" ? policy.group_id_of(found.outcome.target) : null;
+    const wantRule = group && `group/${group}`;
+    if (rec.use !== wantRule) mismatch(`logged rule ${rec.use ?? "none"}, policy expects ${wantRule ?? "none"}`);
+
+    const priority = group ?? (rec.affinity === "first" ? policy.group_id_of(router.first) : null);
+    if (priority) {
+      const candidates = new Set(order.filter(({ via }) => via.includes(priority)).map(({ ref }) => ref));
+      const wantFirst = members.get(priority).find((ref) => candidates.has(ref));
+      if (wantFirst) {
+        count.checkedPriority++;
+        if (first.ref !== wantFirst || !first.via.includes(priority)) {
+          mismatch(`plan starts with ${first.ref} via ${first.via.join("/")}, policy expects ${wantFirst} via ${priority}`);
+        }
+      } else count.absentGroup++;
     }
-    continue;
   }
-  const previous = lastTarget.get(rec.session);
-  const actualTarget = targetByGroup.get(rec.use) || targetByPrimaryRef.get(rec.model);
-  if (actualTarget) {
-    turnTarget.set(key, actualTarget);
-    if (!rec.compact) lastTarget.set(rec.session, actualTarget);
+
+  for (const { ref, via } of order) {
+    if (!via.length || via.some((group) => !members.get(group)?.includes(ref))) {
+      mismatch(`plan contains ${ref} via ${via.join("/") || "no group"}, outside policy membership`);
+    }
   }
-  count.turns++;
-  if (rec.tries > 1) { count.failover++; failedOver.add(key); continue; }
-  if (rec.turn !== 1 && previous === undefined) { count.unknownHistory++; continue; }
-  const session = previous ? { $: "On", target: previous } : { $: "Fresh" };
-  const turn = turnOf(rec);
-  const req = { $: "Start", turn, session };
-  const outcome = policy.route(policy.router(), req);
-  if (!turnTarget.has(key)) turnTarget.set(key, outcome.target);
-  const want = policy.ref_of(policy.served_model(policy.router(), req));
-  if (want === rec.model) count.matched++;
-  else if (rec.capped.includes(want)) { count.failover++; failedOver.add(key); }
-  else wrong.push(`${rec.time} turn ${rec.turn} (${JSON.stringify(turn)}): Magpie sent ${rec.model}, served_model() says ${want}`);
+  if (keptProvider && first) {
+    count.affinity++;
+    if (!first.ref.startsWith(`${keptProvider}/`)) mismatch(`plan does not start with the retained provider ${keptProvider}`);
+  }
+  for (const attempt of attempts) {
+    if (!order.some(({ ref }) => ref === attempt)) mismatch(`attempted ${attempt} outside the logged plan`);
+    const cap = modelCaps.get(attempt);
+    if (cap && rec.tokens > cap) mismatch(`attempted ${attempt} at ${rec.tokens} tokens above its ${cap} cap`);
+  }
+  if (attempts.length === 0) count.noAttempts++;
+  else if (first && first.ref !== attempts[0]) skipped.set(first.ref, (skipped.get(first.ref) ?? 0) + 1);
+  if (attempts.length > 1) count.retries++;
 }
 
-console.log(`Pi turns on group/router since ${since} UTC: ${count.turns}, as served_model() says: ${count.matched}, ` +
-  `failed over: ${count.failover}, history before the window: ${count.unknownHistory}; ` +
-  `requests inside a turn: ${count.inside}`);
+if (count.starts === 0) wrong.push("No turn starts in the verification window. Rule selection could not be checked.");
+console.log(`Pi on group/router since ${since} UTC: ${count.starts} turn starts, ${count.continuations} continuations`);
+console.log(`Candidate priority checked: ${count.checkedPriority}; selected group absent from plan: ${count.absentGroup}; retained provider checked: ${count.affinity}`);
+console.log(`Requests with multiple attempts: ${count.retries}; without any attempt: ${count.noAttempts}`);
+if (skipped.size) {
+  const detail = [...skipped].map(([model, total]) => `${model} (${total})`).join(", ");
+  console.log(`First planned model skipped before any logged attempt, reason unavailable: ${detail}`);
+}
 if (wrong.length) {
-  console.error(`${wrong.length} differ from served_model():\n${wrong.join("\n")}`);
+  console.error(`${wrong.length} routing discrepancies:\n${wrong.join("\n")}`);
   process.exit(1);
 }
+console.log("Logged rules, checked priorities, affinity and plan membership match");
