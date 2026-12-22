@@ -12,6 +12,8 @@ cat >"$tmp/impl.json" <<'EOF'
   "url": "http://app.localhost/verify",
   "lang": "fr",
   "viewport": { "width": 1920, "height": 1080 },
+  "background": "rgb(255, 255, 255)",
+  "textRuns": [],
   "components": [
     {
       "role": "button",
@@ -43,6 +45,8 @@ cat >"$tmp/base.json" <<'EOF'
   "url": "http://localhost:50569/verify",
   "lang": "fr",
   "viewport": { "width": 1920, "height": 1080 },
+  "background": "rgb(255, 255, 255)",
+  "textRuns": [],
   "components": [
     {
       "role": "button",
@@ -520,8 +524,10 @@ try {
 }
 assert.equal(extraFailed, true, 'extra button must be reported in onlyImplementation without stealing Enregistrer')
 
-// 6. --styles-only matches external-data surfaces with different names, counts and widths when all roles & CSS styles match,
-//    while still failing on any CSS token diff or missing role. Also verifies menu / menuitem role extraction.
+// 6. --styles-only must be rejected, and full comparison must still run on external-data surfaces
+//    (reporting Summary: 0 style diffs when all styles match, and style diffs > 0 on any CSS/font/background diff).
+//    Also verifies menu / menuitem role extraction, fontFamily/fontWeight/fontStyle/document.fonts checks,
+//    subtle surface background colors (#ffffff vs #f7f9fb), root/text-run coverage, and --extractor self-containment.
 function makeAccountMenu({ persona, count, popoverWidth, itemColor = 'rgb(35, 33, 54)' }) {
     const items = Array.from({ length: count }, (_, idx) =>
         new FakeHTMLElement('div', {
@@ -566,21 +572,184 @@ assert.equal(recApp.components.filter((c) => c.role === 'menuitem').length, 3, '
 
 writeFileSync(`${tmpDir}/rec-app.json`, JSON.stringify(recApp))
 writeFileSync(`${tmpDir}/rec-proto.json`, JSON.stringify(recProto))
-const stylesMatch = execFileSync('node', [scriptPath, `${tmpDir}/rec-app.json`, `${tmpDir}/rec-proto.json`, '--styles-only'], { encoding: 'utf8' })
-assert.match(stylesMatch, /^MATCH: 5 identical \| 0 differing .* \(styles-only\)/)
 
-// A real CSS color diff must still fail in --styles-only mode.
+// --styles-only must no longer exist (exit code 2, unknown option).
+let stylesOnlyRejected = false
+try {
+    execFileSync('node', [scriptPath, `${tmpDir}/rec-app.json`, `${tmpDir}/rec-proto.json`, '--styles-only'], { encoding: 'utf8', stdio: 'pipe' })
+} catch (error) {
+    stylesOnlyRejected = error.status === 2 && /Unknown option: --styles-only/.test(error.stderr)
+}
+assert.equal(stylesOnlyRejected, true, '--styles-only option must be rejected with exit 2')
+
+// Full comparison on external-data surface reports DIFF with 0 style diffs and keeps every text/count diff visible.
+let recDiffOut = ''
+try {
+    execFileSync('node', [scriptPath, `${tmpDir}/rec-app.json`, `${tmpDir}/rec-proto.json`], { encoding: 'utf8', stdio: 'pipe' })
+} catch (error) {
+    assert.equal(error.status, 1)
+    recDiffOut = error.stdout
+}
+assert.match(recDiffOut, /^DIFF:/)
+assert.match(recDiffOut, /^Summary: 0 style diffs \| [1-9]\d* text diffs/m)
+assert.match(recDiffOut, /Alexandre Corroy.*Lionel Bertrand/)
+assert.match(recDiffOut, /Only on baseline:\n- menuitem "Hotel Lionel Bertrand #4"/)
+
+// A real CSS color diff on the same external-data surface reports style diffs > 0.
 const badColorApp = withDom('http://app.localhost/', makeAccountMenu({ persona: 'Alexandre Corroy', count: 3, popoverWidth: 369, itemColor: 'rgb(220, 38, 38)' }), () => extractSpecimen('[role="menu"]'))
 writeFileSync(`${tmpDir}/rec-bad.json`, JSON.stringify(badColorApp))
-let styleFailed = false
+let styleDiffOut = ''
 try {
-    execFileSync('node', [scriptPath, `${tmpDir}/rec-bad.json`, `${tmpDir}/rec-proto.json`, '--styles-only'], { encoding: 'utf8' })
+    execFileSync('node', [scriptPath, `${tmpDir}/rec-bad.json`, `${tmpDir}/rec-proto.json`], { encoding: 'utf8', stdio: 'pipe' })
 } catch (error) {
-    styleFailed = true
-    assert.match(error.stdout, /^DIFF:/)
-    assert.match(error.stdout, /color: rgb\(220, 38, 38\) -> rgb\(35, 33, 54\)/)
+    assert.equal(error.status, 1)
+    styleDiffOut = error.stdout
 }
-assert.equal(styleFailed, true, '--styles-only must still catch real CSS diffs')
+assert.match(styleDiffOut, /^Summary: [1-9]\d* style diffs/m)
+assert.match(styleDiffOut, /color: rgb\(220, 38, 38\) -> rgb\(35, 33, 54\)/)
+
+// 7. Font parity regressions: variable vs static family name, loaded vs unloaded webfont, missing weight,
+//    fontStyle normal vs italic, different font/background on <p> inside a <div> scope, and subtle surface color (#fff vs #f7f9fb).
+function withDomFonts(url, body, fonts, fn) {
+    return withDom(url, body, () => {
+        globalThis.document.fonts = fonts
+        return fn()
+    })
+}
+
+function makeCard({ cardBg = 'rgb(255, 255, 255)', headingFont = '"Montserrat", system-ui, sans-serif', headingWeight = '700', headingStyle = 'normal', bodyFont = '"Roboto", system-ui, sans-serif', bodyWeight = '400', bodyText = 'A long description that sits well beyond eighty characters so component text clipping can never hide a copy difference at the end.' }) {
+    const card = new FakeHTMLElement('div', {
+        attrs: { 'data-card': '1' },
+        style: { backgroundColor: cardBg, fontFamily: bodyFont, fontWeight: bodyWeight, fontStyle: 'normal' },
+        rect: { x: 40, y: 40, width: 640, height: 180 },
+        children: [
+            new FakeHTMLElement('h2', {
+                style: { fontFamily: headingFont, fontWeight: headingWeight, fontStyle: headingStyle },
+                rect: { x: 64, y: 64, width: 400, height: 28 },
+                children: ['Campagne active'],
+            }),
+            new FakeHTMLElement('p', {
+                style: { fontFamily: bodyFont, fontWeight: bodyWeight, fontStyle: 'normal' },
+                rect: { x: 64, y: 100, width: 560, height: 48 },
+                children: [bodyText],
+            }),
+            new FakeHTMLElement('button', {
+                style: { fontFamily: bodyFont, fontWeight: '500', fontStyle: 'normal' },
+                rect: { x: 64, y: 156, width: 140, height: 36 },
+                children: ['Exporter (CSV)'],
+            }),
+        ],
+    })
+    return new FakeHTMLElement('body', { rect: { x: 0, y: 0, width: 1920, height: 1080 }, children: [card] })
+}
+
+const origMatches3 = FakeHTMLElement.prototype.matches
+FakeHTMLElement.prototype.matches = function (selector) {
+    if (selector.trim() === '[data-card="1"]') return this.getAttribute('data-card') === '1'
+    return origMatches3.call(this, selector)
+}
+
+const loadedStaticFonts = [
+    { family: '"Montserrat"', weight: '700', style: 'normal', status: 'loaded' },
+    { family: '"Montserrat"', weight: '700', style: 'normal', status: 'unloaded' }, // unused unicode-range subset
+    { family: '"Roboto"', weight: '400', style: 'normal', status: 'loaded' },
+    { family: '"Roboto"', weight: '500', style: 'normal', status: 'loaded' },
+]
+const loadedVariableFonts = [
+    { family: '"Montserrat Variable"', weight: '100 900', style: 'normal', status: 'loaded' },
+    { family: '"Roboto"', weight: '400', style: 'normal', status: 'loaded' },
+    { family: '"Roboto"', weight: '500', style: 'normal', status: 'loaded' },
+]
+
+function expectDiff(a, b, pattern, message) {
+    writeFileSync(`${tmpDir}/f-a.json`, JSON.stringify(a))
+    writeFileSync(`${tmpDir}/f-b.json`, JSON.stringify(b))
+    let out = ''
+    let failed = false
+    try {
+        execFileSync('node', [scriptPath, `${tmpDir}/f-a.json`, `${tmpDir}/f-b.json`], { encoding: 'utf8', stdio: 'pipe' })
+    } catch (error) {
+        failed = error.status === 1
+        out = error.stdout
+    }
+    assert.equal(failed, true, `${message} (got MATCH)`)
+    assert.match(out, pattern, `${message} (stdout: ${out})`)
+}
+
+const baseCard = withDomFonts('http://localhost:5417/c', makeCard({}), loadedStaticFonts, () => extractSpecimen('[data-card="1"]'))
+// Identical loaded webfonts with different fallback stacks must still MATCH (including unicode-range unloaded subsets).
+const altFallbackCard = withDomFonts(
+    'http://app.localhost/c',
+    makeCard({ headingFont: '"Montserrat", "Helvetica Neue", Arial, sans-serif', bodyFont: '"Roboto", Arial, sans-serif' }),
+    loadedStaticFonts,
+    () => extractSpecimen('[data-card="1"]'),
+)
+writeFileSync(`${tmpDir}/f-ok-a.json`, JSON.stringify(altFallbackCard))
+writeFileSync(`${tmpDir}/f-ok-b.json`, JSON.stringify(baseCard))
+assert.match(execFileSync('node', [scriptPath, `${tmpDir}/f-ok-a.json`, `${tmpDir}/f-ok-b.json`], { encoding: 'utf8' }), /^MATCH:/)
+
+// 7a. Montserrat (static) vs Montserrat Variable must FAIL (must not strip " variable").
+const varFontCard = withDomFonts(
+    'http://app.localhost/c',
+    makeCard({ headingFont: '"Montserrat Variable", system-ui, sans-serif' }),
+    loadedVariableFonts,
+    () => extractSpecimen('[data-card="1"]'),
+)
+expectDiff(varFontCard, baseCard, /fontFamily: montserrat variable \(loaded\) -> montserrat \(loaded\)/, 'variable vs static font must fail')
+
+// 7b. Declared Montserrat NOT loaded in document.fonts vs loaded Montserrat must FAIL.
+const unloadedFontCard = withDomFonts(
+    'http://app.localhost/c',
+    makeCard({ headingFont: '"Montserrat", system-ui, sans-serif' }),
+    loadedVariableFonts, // only Montserrat Variable is loaded, NOT Montserrat
+    () => extractSpecimen('[data-card="1"]'),
+)
+expectDiff(unloadedFontCard, baseCard, /^Summary: [1-9]\d* style diffs/m, 'unloaded webfont falling back to system font must fail')
+
+// 7c. Missing loaded weight (element wants 700, only 400/500 loaded) vs loaded 700 must FAIL.
+const missingWeightFonts = [
+    { family: '"Montserrat"', weight: '400', style: 'normal', status: 'loaded' },
+    { family: '"Montserrat"', weight: '500', style: 'normal', status: 'loaded' },
+    { family: '"Roboto"', weight: '400', style: 'normal', status: 'loaded' },
+    { family: '"Roboto"', weight: '500', style: 'normal', status: 'loaded' },
+]
+const fauxBoldCard = withDomFonts('http://app.localhost/c', makeCard({}), missingWeightFonts, () => extractSpecimen('[data-card="1"]'))
+expectDiff(fauxBoldCard, baseCard, /missing 700 normal/, 'missing font weight must fail')
+
+// 7d. fontStyle normal vs italic must FAIL.
+const italicFonts = [...loadedStaticFonts, { family: '"Montserrat"', weight: '700', style: 'italic', status: 'loaded' }]
+const italicCard = withDomFonts('http://app.localhost/c', makeCard({ headingStyle: 'italic' }), italicFonts, () => extractSpecimen('[data-card="1"]'))
+expectDiff(italicCard, baseCard, /fontStyle: italic -> normal/, 'italic vs normal fontStyle must fail')
+
+// 7e. Wrong font on non-role <p> description (Montserrat vs Roboto) must FAIL.
+const wrongParagraphFontCard = withDomFonts(
+    'http://app.localhost/c',
+    makeCard({ bodyFont: '"Montserrat", system-ui, sans-serif' }),
+    [...loadedStaticFonts, { family: '"Montserrat"', weight: '400', style: 'normal', status: 'loaded' }, { family: '"Montserrat"', weight: '500', style: 'normal', status: 'loaded' }],
+    () => extractSpecimen('[data-card="1"]'),
+)
+expectDiff(wrongParagraphFontCard, baseCard, /fontFamily: montserrat \(loaded\) -> roboto \(loaded\)/, 'font diff on <p> must fail')
+
+// 7f. Subtle distinct surface background (#ffffff vs #f7f9fb, 8 sRGB steps, which the former OKLab 0.02 tolerance let pass) on a <div> root must FAIL.
+const tintedBgCard = withDomFonts('http://app.localhost/c', makeCard({ cardBg: 'rgb(247, 249, 251)' }), loadedStaticFonts, () => extractSpecimen('[data-card="1"]'))
+expectDiff(tintedBgCard, baseCard, /rgb\(247, 249, 251\) -> rgb\(255, 255, 255\)/, 'subtle surface background #f7f9fb vs #ffffff must fail')
+
+// 7g. Wrong <p> description text past 80 characters inside a <div> scope must FAIL.
+const wrongDescCard = withDomFonts(
+    'http://app.localhost/c',
+    makeCard({ bodyText: 'A long description that sits well beyond eighty characters so component text clipping can never hide a copy difference RIGHT HERE.' }),
+    loadedStaticFonts,
+    () => extractSpecimen('[data-card="1"]'),
+)
+expectDiff(wrongDescCard, baseCard, /RIGHT HERE/, 'text diff past 80 chars inside <p> must fail')
+
+// 7h. --extractor output must be completely self-contained when evaluated in an isolated Function scope.
+const extractorSrc = execFileSync('node', [scriptPath, '--extractor'], { encoding: 'utf8' })
+const isolatedExtract = new Function(`return (${extractorSrc})`)()
+const isolatedSpecimen = withDomFonts('http://app.localhost/c', makeCard({}), loadedStaticFonts, () => isolatedExtract('[data-card="1"]'))
+assert.equal(isolatedSpecimen.components.length, 2)
+assert.equal(Array.isArray(isolatedSpecimen.textRuns), true)
+assert.equal(Array.isArray(isolatedSpecimen.loadedFonts), true)
 EOF
 node "$tmp/test-extract.mjs" "$script" "$tmp"
 

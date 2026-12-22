@@ -4,33 +4,34 @@ import { fileURLToPath } from 'node:url'
 
 // Sub-pixel rounding noise; smaller geometry differences are not reported.
 const GEOMETRY_TOLERANCE_PX = 2
-// OKLab deltaE at or below which two colours read as the same (CSS Color 4 JND).
-const COLOR_MATCH_DELTA_E = 0.02
-// Cap on unmatched-component listings so reports stay readable.
-const ONLY_LIST_LIMIT = 20
+// One colour written in two notations (a hex value and the oklch token it was rounded from) differs by at most one
+// 8-bit step per channel once painted; anything more is a different colour, however close it looks.
+const COLOR_MATCH_CHANNEL_STEPS = 1
 // Fixed role order keeps diff output deterministic across runs.
 const ROLE_ORDER = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'button', 'link', 'input', 'select', 'textarea', 'table', 'row', 'dialog', 'menu', 'menuitem', 'tooltip', 'region']
 
-// sRGB to OKLab conversion constants (Bjorn Ottosson / CSS Color 4).
+// OKLab to sRGB conversion constants (Bjorn Ottosson / CSS Color 4).
 const CHANNEL_MAX = 255
 const CHANNEL_COUNT = 3
 const CHANNEL_COUNT_WITH_ALPHA = 4
 // Number of edges in CSS 4-side box shorthands (top, right, bottom, left).
 const BOX_SIDES = 4
 const DEGREES_PER_HALF_TURN = 180
-const SRGB_TRANSFER = { linearLimit: 0.04045, linearSlope: 12.92, offset: 0.055, scale: 1.055, gamma: 2.4 }
-const LINEAR_SRGB_TO_LMS = {
-    long: { red: 0.4122214708, green: 0.5363325363, blue: 0.0514459929 },
-    medium: { red: 0.2119034982, green: 0.6806995451, blue: 0.1073969566 },
-    short: { red: 0.0883024619, green: 0.2817188376, blue: 0.6299787005 },
+const SRGB_TRANSFER = { linearLimit: 0.0031308, linearSlope: 12.92, offset: 0.055, scale: 1.055, gamma: 2.4 }
+const OKLAB_TO_LMS = {
+    long: { lightness: 1, greenRed: 0.3963377774, blueYellow: 0.2158037573 },
+    medium: { lightness: 1, greenRed: -0.1055613458, blueYellow: -0.0638541728 },
+    short: { lightness: 1, greenRed: -0.0894841775, blueYellow: -1.291485548 },
 }
-const LMS_TO_OKLAB = {
-    lightness: { long: 0.2104542553, medium: 0.793617785, short: -0.0040720468 },
-    greenRed: { long: 1.9779984951, medium: -2.428592205, short: 0.4505937099 },
-    blueYellow: { long: 0.0259040371, medium: 0.7827717662, short: -0.808675766 },
+const LMS_TO_LINEAR_SRGB = {
+    red: { long: 4.0767416621, medium: -3.3077115913, short: 0.2309699292 },
+    green: { long: -1.2684380046, medium: 2.6097574011, short: -0.3413193965 },
+    blue: { long: -0.0041960863, medium: -0.7034186147, short: 1.707614701 },
 }
-const OKLAB_BLACK = { lightness: 0, greenRed: 0, blueYellow: 0 }
-const OKLAB_WHITE = { lightness: 1, greenRed: 0, blueYellow: 0 }
+// OKLab's LMS values are cube roots of the cone responses.
+const LMS_CUBE = 3
+const SRGB_BLACK = { red: 0, green: 0, blue: 0 }
+const SRGB_WHITE = { red: 1, green: 1, blue: 1 }
 const COLOR_TOKEN = /(?:rgba?|oklab|oklch|color)\([^)]*\)|\btransparent\b/g
 const COLOR_FUNCTION = /^(?<name>[a-z]+)\((?<body>[^)]*)\)$/
 
@@ -49,6 +50,7 @@ export function extractSpecimen(scope) {
     const DEFAULT_ROLE_CAP = 20 // Fallback cap per role.
     const SR_ONLY_MAX_PX = 1 // 1x1 overflow-hidden boxes are screen-reader-only containers, never visible UI.
     const FULL_CLIP_PERCENT = 100 // inset() pairs summing to >= 100% clip an element to zero visible pixels.
+    const PERCENT = 100 // Divisor of a percentage alpha such as 50%.
     const TEXT_NODE = 3 // DOM Node.TEXT_NODE without relying on a global Node constructor.
     const ELEMENT_NODE = 1 // DOM Node.ELEMENT_NODE without relying on a global Node constructor.
     const BOX_SIDES = 4 // Number of edges in CSS 4-side box shorthands (top, right, bottom, left).
@@ -56,7 +58,7 @@ export function extractSpecimen(scope) {
     const SKIP_TEXT_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'DESC']) // Non-rendered metadata tags.
     const caps = { heading: 20, button: 30, link: 30, input: 30, select: 10, textarea: 5, table: 10, row: 60, dialog: 5, menu: 5, menuitem: 60, tooltip: 10, region: 60 }
     const styleKeys = [
-        'color', 'backgroundColor', 'fontSize', 'fontWeight', 'fontFamily',
+        'color', 'backgroundColor', 'fontSize', 'fontWeight', 'fontStyle', 'fontFamily',
         'borderRadius', 'borderWidth', 'borderStyle', 'padding', 'boxShadow',
         'textTransform', 'letterSpacing',
     ]
@@ -169,6 +171,7 @@ export function extractSpecimen(scope) {
         const text = raw.replace(/\s+/g, ' ').trim()
         return text.length > SNIPPET ? `${text.slice(0, SNIPPET - 1)}…` : text
     }
+    const familyName = (raw) => String(raw || '').trim().replace(/^["']|["']$/g, '').trim().toLowerCase()
     const normalizeLength = (token) => (/^0(?:px)?$/i.test(token) ? '0px' : token)
     const expandBox = (raw) => {
         const parts = (raw || '').trim().split(/\s+/).filter(Boolean)
@@ -215,12 +218,7 @@ export function extractSpecimen(scope) {
     }
     const normalize = (property, rawStyle) => {
         if (rawStyle === 'rgba(0, 0, 0, 0)') return 'transparent'
-        if (property === 'fontFamily') {
-            return (
-                rawStyle.split(',')[0]?.replaceAll('"', '').replaceAll("'", '').trim().toLowerCase()
-                    .replace(/ variable$/, '') ?? ''
-            )
-        }
+        if (property === 'fontFamily') return familyName(rawStyle.split(',')[0] ?? '')
         if (property === 'fontWeight') {
             if (rawStyle === 'normal') return '400'
             if (rawStyle === 'bold') return '700'
@@ -232,6 +230,79 @@ export function extractSpecimen(scope) {
             if (box) return collapseBox(box.map(normalizeLength))
         }
         return rawStyle
+    }
+    const weightNumber = (raw) => {
+        if (raw === 'normal') return 400
+        if (raw === 'bold') return 700
+        return Number(raw)
+    }
+    // Every face the page declared, so a label can say whether the declared family really rendered.
+    const fontFaces = [...(document.fonts ?? [])].map((face) => {
+        const [low, high = low] = String(face.weight || 'normal').trim().split(/\s+/).map(weightNumber)
+        return { family: familyName(face.family), low, high, style: String(face.style || 'normal').split(/\s+/)[0], status: face.status }
+    })
+    // The first declared family plus whether a loaded face covers this weight and style: an unloaded webfont
+    // renders a fallback and a missing weight renders a synthesized one, so neither may pass as the declared font.
+    const fontLabel = (computed) => {
+        const family = normalize('fontFamily', computed.getPropertyValue('font-family'))
+        const faces = fontFaces.filter((face) => face.family === family)
+        if (!faces.length) return `${family} (no webfont)`
+        const weight = weightNumber(normalize('fontWeight', computed.getPropertyValue('font-weight')))
+        const style = (computed.getPropertyValue('font-style') || 'normal').split(/\s+/)[0]
+        const covering = faces.filter((face) => face.style === style && weight >= face.low && weight <= face.high)
+        if (!covering.length) return `${family} (missing ${weight} ${style})`
+        return covering.some((face) => face.status === 'loaded') ? `${family} (loaded)` : `${family} (${weight} ${style} not loaded)`
+    }
+    const alphaOf = (color) => {
+        const slash = /\/\s*([\d.]+%?)\s*\)$/.exec(color)
+        const rgba = /^rgba\((?:[^,]+,){3}\s*([\d.]+%?)\s*\)$/.exec(color)
+        const raw = slash?.[1] ?? rgba?.[1]
+        if (raw === undefined) return 1
+        return raw.endsWith('%') ? Number.parseFloat(raw) / PERCENT : Number(raw)
+    }
+    // The background painted behind an element: its own and its ancestors' colours down to the first opaque one.
+    const backgroundOf = (element) => {
+        const layers = []
+        for (let node = element; node && node.nodeType === ELEMENT_NODE; node = node.parentElement) {
+            const color = normalize('backgroundColor', window.getComputedStyle(node).getPropertyValue('background-color'))
+            if (!color || color === 'transparent' || alphaOf(color) === 0) continue
+            layers.push(color)
+            if (alphaOf(color) >= 1) break
+        }
+        return layers.length ? layers.join(' over ') : 'transparent'
+    }
+    const runStyleKeys = ['color', 'fontSize', 'fontWeight', 'fontStyle', 'textTransform', 'letterSpacing']
+    const runStyles = (element) => {
+        const computed = window.getComputedStyle(element)
+        const styles = {}
+        for (const key of runStyleKeys) styles[key] = normalize(key, computed.getPropertyValue(cssName(key)))
+        styles.fontFamily = fontLabel(computed)
+        styles.backgroundColor = backgroundOf(element)
+        return styles
+    }
+    // Every visible piece of text in the scope, unclipped, with the styles it renders in.
+    const textRuns = []
+    const pushRun = (raw, element) => {
+        const text = (raw || '').replace(/\s+/g, ' ').trim()
+        if (text) textRuns.push({ text, styles: runStyles(element) })
+    }
+    const collectRuns = (node, hiddenByVisibility) => {
+        if (node.nodeType === TEXT_NODE) {
+            if (!hiddenByVisibility) pushRun(node.nodeValue, node.parentElement)
+            return
+        }
+        if (node.nodeType !== ELEMENT_NODE || isSubtreeHidden(node)) return
+        const nodeHidden = isHiddenVisibility(window.getComputedStyle(node))
+        if (typeof HTMLSelectElement !== 'undefined' && node instanceof HTMLSelectElement) {
+            if (!nodeHidden) pushRun([...(node.selectedOptions || [])].map((option) => option.textContent || '').join(' '), node)
+            return
+        }
+        const isField = (typeof HTMLInputElement !== 'undefined' && node instanceof HTMLInputElement) || (node.tagName || '').toUpperCase() === 'TEXTAREA'
+        if (isField) {
+            if (!nodeHidden) pushRun((node.type === 'password' ? '' : node.value) || node.placeholder, node)
+            return
+        }
+        for (const child of node.childNodes) collectRuns(child, nodeHidden)
     }
     const signatureOf = (styles) => {
         const canonical = styleKeys.map((key) => `${key}:${styles[key] ?? ''}`).join('|')
@@ -267,6 +338,7 @@ export function extractSpecimen(scope) {
         const computed = window.getComputedStyle(element)
         const styles = {}
         for (const key of styleKeys) styles[key] = normalize(key, computed.getPropertyValue(cssName(key)))
+        styles.fontFamily = fontLabel(computed)
         // Zero-width sides draw nothing regardless of Tailwind preflight border-style: solid vs browser default none.
         const borderWidths = expandBox(styles.borderWidth)
         const borderStyles = expandBox(styles.borderStyle)
@@ -311,6 +383,7 @@ export function extractSpecimen(scope) {
     }
 
     const bodyText = visibleText(root).replace(/\s+/g, ' ').trim()
+    collectRuns(root, isHiddenVisibility(window.getComputedStyle(root)))
     return {
         url: location.href,
         title: document.title,
@@ -324,75 +397,72 @@ export function extractSpecimen(scope) {
             forms: root.querySelectorAll('form').length,
             lists: root.querySelectorAll('ul,ol').length,
         },
+        background: backgroundOf(root),
+        loadedFonts: [...new Set(fontFaces.filter((face) => face.status === 'loaded').map((face) => `${face.family} ${face.low}-${face.high} ${face.style}`))].sort(),
         components,
+        textRuns,
     }
 }
 
-function linearize(channel) {
+function gammaEncode(channel) {
     const { linearLimit, linearSlope, offset, scale, gamma } = SRGB_TRANSFER
-    return channel <= linearLimit ? channel / linearSlope : ((channel + offset) / scale) ** gamma
+    const encoded = channel <= linearLimit ? channel * linearSlope : scale * channel ** (1 / gamma) - offset
+    return Math.min(1, Math.max(0, encoded))
 }
 
-function srgbToOklab([red, green, blue]) {
-    const rgb = { red: linearize(red), green: linearize(green), blue: linearize(blue) }
-    const lms = {
-        long: LINEAR_SRGB_TO_LMS.long.red * rgb.red + LINEAR_SRGB_TO_LMS.long.green * rgb.green + LINEAR_SRGB_TO_LMS.long.blue * rgb.blue,
-        medium: LINEAR_SRGB_TO_LMS.medium.red * rgb.red + LINEAR_SRGB_TO_LMS.medium.green * rgb.green + LINEAR_SRGB_TO_LMS.medium.blue * rgb.blue,
-        short: LINEAR_SRGB_TO_LMS.short.red * rgb.red + LINEAR_SRGB_TO_LMS.short.green * rgb.green + LINEAR_SRGB_TO_LMS.short.blue * rgb.blue,
+function oklabToSrgb([lightness, greenRed, blueYellow]) {
+    const lms = {}
+    for (const [cone, row] of Object.entries(OKLAB_TO_LMS)) {
+        lms[cone] = (row.lightness * lightness + row.greenRed * greenRed + row.blueYellow * blueYellow) ** LMS_CUBE
     }
-    const c = { long: Math.cbrt(lms.long), medium: Math.cbrt(lms.medium), short: Math.cbrt(lms.short) }
-    return {
-        lightness: LMS_TO_OKLAB.lightness.long * c.long + LMS_TO_OKLAB.lightness.medium * c.medium + LMS_TO_OKLAB.lightness.short * c.short,
-        greenRed: LMS_TO_OKLAB.greenRed.long * c.long + LMS_TO_OKLAB.greenRed.medium * c.medium + LMS_TO_OKLAB.greenRed.short * c.short,
-        blueYellow: LMS_TO_OKLAB.blueYellow.long * c.long + LMS_TO_OKLAB.blueYellow.medium * c.medium + LMS_TO_OKLAB.blueYellow.short * c.short,
+    const srgb = {}
+    for (const [channel, row] of Object.entries(LMS_TO_LINEAR_SRGB)) {
+        srgb[channel] = gammaEncode(row.long * lms.long + row.medium * lms.medium + row.short * lms.short)
     }
+    return srgb
 }
 
-function oklchToOklab([lightness, chroma, hue]) {
+function oklchToSrgb([lightness, chroma, hue]) {
     const radians = (hue * Math.PI) / DEGREES_PER_HALF_TURN
-    return { lightness, greenRed: chroma * Math.cos(radians), blueYellow: chroma * Math.sin(radians) }
+    return oklabToSrgb([lightness, chroma * Math.cos(radians), chroma * Math.sin(radians)])
 }
 
-function fromChannels(parts, channelMax, toOklab) {
+function fromChannels(parts, channelMax, toSrgb) {
     const numbers = parts.map((part) => (part === 'none' ? 0 : Number(part)))
     if (numbers.length < CHANNEL_COUNT || numbers.length > CHANNEL_COUNT_WITH_ALPHA || !numbers.every(Number.isFinite)) {
         return undefined
     }
     const [first = 0, second = 0, third = 0, alpha = 1] = numbers
-    return { oklab: toOklab([first / channelMax, second / channelMax, third / channelMax]), alpha }
+    return { srgb: toSrgb([first / channelMax, second / channelMax, third / channelMax]), alpha }
 }
 
+const asSrgb = ([red, green, blue]) => ({ red, green, blue })
 const COLOR_PARSERS = {
-    rgb: (parts) => fromChannels(parts, CHANNEL_MAX, srgbToOklab),
-    rgba: (parts) => fromChannels(parts, CHANNEL_MAX, srgbToOklab),
-    color: ([space, ...parts]) => (space === 'srgb' ? fromChannels(parts, 1, srgbToOklab) : undefined),
-    oklab: (parts) => fromChannels(parts, 1, ([lightness, greenRed, blueYellow]) => ({ lightness, greenRed, blueYellow })),
-    oklch: (parts) => fromChannels(parts, 1, oklchToOklab),
+    rgb: (parts) => fromChannels(parts, CHANNEL_MAX, asSrgb),
+    rgba: (parts) => fromChannels(parts, CHANNEL_MAX, asSrgb),
+    color: ([space, ...parts]) => (space === 'srgb' ? fromChannels(parts, 1, asSrgb) : undefined),
+    oklab: (parts) => fromChannels(parts, 1, oklabToSrgb),
+    oklch: (parts) => fromChannels(parts, 1, oklchToSrgb),
 }
 
 function parseColor(token) {
-    if (token === 'transparent') return { oklab: OKLAB_BLACK, alpha: 0 }
+    if (token === 'transparent') return { srgb: SRGB_BLACK, alpha: 0 }
     const groups = COLOR_FUNCTION.exec(token)?.groups
     const parser = COLOR_PARSERS[groups?.name ?? '']
     return parser?.((groups?.body ?? '').split(/[\s,/]+/).filter(Boolean))
 }
 
-function blendOver({ oklab, alpha }, backdrop) {
-    return {
-        lightness: backdrop.lightness + (oklab.lightness - backdrop.lightness) * alpha,
-        greenRed: backdrop.greenRed + (oklab.greenRed - backdrop.greenRed) * alpha,
-        blueYellow: backdrop.blueYellow + (oklab.blueYellow - backdrop.blueYellow) * alpha,
+// Largest difference, in 8-bit steps, of any channel once both colours are painted over black and over white.
+function colorChannelSteps(first, second) {
+    let steps = 0
+    for (const backdrop of [SRGB_BLACK, SRGB_WHITE]) {
+        for (const channel of Object.keys(backdrop)) {
+            const one = backdrop[channel] + (first.srgb[channel] - backdrop[channel]) * first.alpha
+            const other = backdrop[channel] + (second.srgb[channel] - backdrop[channel]) * second.alpha
+            steps = Math.max(steps, Math.abs(one - other) * CHANNEL_MAX)
+        }
     }
-}
-
-function colorDeltaE(first, second) {
-    return Math.max(
-        ...[OKLAB_BLACK, OKLAB_WHITE].map((backdrop) => {
-            const one = blendOver(first, backdrop)
-            const other = blendOver(second, backdrop)
-            return Math.hypot(one.lightness - other.lightness, one.greenRed - other.greenRed, one.blueYellow - other.blueYellow)
-        }),
-    )
+    return steps
 }
 
 function compareColors(implementation, baseline) {
@@ -402,12 +472,12 @@ function compareColors(implementation, baseline) {
     const distances = implTokens.map((token, index) => {
         const first = parseColor(token)
         const second = parseColor(baseTokens[index] ?? '')
-        return first && second ? colorDeltaE(first, second) : Number.NaN
+        return first && second ? colorChannelSteps(first, second) : Number.NaN
     })
     if (!distances.every(Number.isFinite)) return undefined
     let index = 0
     const recolored = implementation.replace(COLOR_TOKEN, () => baseTokens[index++] ?? '')
-    return { deltaE: Math.max(...distances), recolored }
+    return { steps: Math.max(...distances), recolored }
 }
 
 function byRole(components) {
@@ -508,12 +578,12 @@ function styleDeltasFor(implementation, baseline) {
         const baseValue = normalizedStyleValue(baseline.styles, property)
         if (implValue === baseValue) continue
         const color = compareColors(implValue, baseValue)
-        if (color && color.deltaE <= COLOR_MATCH_DELTA_E && color.recolored === baseValue) continue
+        if (color && color.steps <= COLOR_MATCH_CHANNEL_STEPS && color.recolored === baseValue) continue
         styleDeltas.push({
             property,
             implementation: implValue,
             baseline: baseValue,
-            ...(color ? { deltaE: Number(color.deltaE.toFixed(4)) } : {}),
+            ...(color ? { channelSteps: Number(color.steps.toFixed(1)) } : {}),
         })
     }
     return styleDeltas
@@ -584,50 +654,82 @@ function pairRole(implementation, baseline) {
     return { identical, pairs, onlyImpl, onlyBase: unmatched }
 }
 
-function pairRoleStylesOnly(implementation, baseline) {
-    if (!implementation.length) return { identical: 0, pairs: [], onlyImpl: [], onlyBase: baseline }
-    if (!baseline.length) return { identical: 0, pairs: [], onlyImpl: implementation, onlyBase: [] }
-    const pairs = []
-    let identical = 0
-    for (const implComponent of implementation) {
-        let bestBase = baseline[0]
-        let bestDeltas = styleDeltasFor(implComponent, bestBase)
-        for (let i = 1; i < baseline.length && bestDeltas.length > 0; i += 1) {
-            const candidateDeltas = styleDeltasFor(implComponent, baseline[i])
-            if (candidateDeltas.length < bestDeltas.length) {
-                bestBase = baseline[i]
-                bestDeltas = candidateDeltas
-            }
-        }
-        if (!bestDeltas.length) {
-            identical += 1
-        } else {
-            pairs.push({
-                role: implComponent.role,
-                implementationText: implComponent.text,
-                baselineText: bestBase.text,
-                styleDeltas: bestDeltas,
-            })
+// Aligns the two sequences of text runs on their longest common subsequence of identical texts, so one missing or
+// extra run is reported alone instead of shifting every later run. Runs left between two aligned ones pair by order.
+function alignTextRuns(implementation, baseline) {
+    const table = Array.from({ length: implementation.length + 1 }, () => new Uint32Array(baseline.length + 1))
+    for (let i = implementation.length - 1; i >= 0; i -= 1) {
+        for (let j = baseline.length - 1; j >= 0; j -= 1) {
+            table[i][j] = implementation[i].text === baseline[j].text
+                ? table[i + 1][j + 1] + 1
+                : Math.max(table[i + 1][j], table[i][j + 1])
         }
     }
-    return { identical, pairs, onlyImpl: [], onlyBase: [] }
+    const pairs = []
+    const onlyImpl = []
+    const onlyBase = []
+    let gapImpl = []
+    let gapBase = []
+    const closeGap = () => {
+        const shared = Math.min(gapImpl.length, gapBase.length)
+        for (let k = 0; k < shared; k += 1) pairs.push([gapImpl[k], gapBase[k]])
+        onlyImpl.push(...gapImpl.slice(shared))
+        onlyBase.push(...gapBase.slice(shared))
+        gapImpl = []
+        gapBase = []
+    }
+    let i = 0
+    let j = 0
+    while (i < implementation.length && j < baseline.length) {
+        if (implementation[i].text === baseline[j].text) {
+            closeGap()
+            pairs.push([implementation[i], baseline[j]])
+            i += 1
+            j += 1
+        } else if (table[i + 1][j] >= table[i][j + 1]) {
+            gapImpl.push(implementation[i])
+            i += 1
+        } else {
+            gapBase.push(baseline[j])
+            j += 1
+        }
+    }
+    gapImpl.push(...implementation.slice(i))
+    gapBase.push(...baseline.slice(j))
+    closeGap()
+    return { pairs, onlyImpl, onlyBase }
 }
 
-export function diffSpecimens(implementation, baseline, { stylesOnly = false } = {}) {
+function diffTextRuns(implementation, baseline) {
+    const { pairs, onlyImpl, onlyBase } = alignTextRuns(implementation, baseline)
+    const differing = []
+    let identical = 0
+    for (const [implRun, baseRun] of pairs) {
+        const styleDeltas = styleDeltasFor(implRun, baseRun)
+        if (!styleDeltas.length && implRun.text === baseRun.text) identical += 1
+        else differing.push({ role: 'text', implementationText: implRun.text, baselineText: baseRun.text, styleDeltas })
+    }
+    return { identical, differing, onlyImpl, onlyBase }
+}
+
+export function diffSpecimens(implementation, baseline) {
     const implRoles = byRole(implementation.components)
     const baseRoles = byRole(baseline.components)
     const pairs = []
     const onlyImplementation = []
     const onlyBaseline = []
     let identicalSignatures = 0
-    const pairFn = stylesOnly ? pairRoleStylesOnly : pairRole
     for (const role of ROLE_ORDER) {
-        const outcome = pairFn(implRoles.get(role) ?? [], baseRoles.get(role) ?? [])
+        const outcome = pairRole(implRoles.get(role) ?? [], baseRoles.get(role) ?? [])
         identicalSignatures += outcome.identical
         pairs.push(...outcome.pairs)
         onlyImplementation.push(...outcome.onlyImpl)
         onlyBaseline.push(...outcome.onlyBase)
     }
+    const [background] = styleDeltasFor(
+        { styles: { backgroundColor: implementation.background } },
+        { styles: { backgroundColor: baseline.background } },
+    )
     return {
         implementationUrl: implementation.url,
         baselineUrl: baseline.url,
@@ -635,20 +737,34 @@ export function diffSpecimens(implementation, baseline, { stylesOnly = false } =
         pairs,
         onlyImplementation,
         onlyBaseline,
+        textRuns: diffTextRuns(implementation.textRuns, baseline.textRuns),
+        background,
     }
 }
 
-function describePair(pair, { stylesOnly = false } = {}) {
+function describeStyleDelta(delta) {
+    const colorNote = delta.channelSteps !== undefined ? ` (sRGB max channel delta=${delta.channelSteps}/255)` : ''
+    return `${delta.property}: ${delta.implementation} -> ${delta.baseline}${colorNote}`
+}
+
+function describePair(pair) {
     const label = `${pair.role} "${pair.implementationText || pair.baselineText}"`
-    const parts = pair.styleDeltas.map((delta) => {
-        const colorNote = delta.deltaE !== undefined ? ` (OKLab dE=${delta.deltaE})` : ''
-        return `${delta.property}: ${delta.implementation} -> ${delta.baseline}${colorNote}`
-    })
+    const parts = pair.styleDeltas.map(describeStyleDelta)
     if (pair.sizeDelta) parts.push(`size: ${pair.sizeDelta.implementation} -> ${pair.sizeDelta.baseline}`)
     if (pair.positionDelta) parts.push(`position: ${pair.positionDelta.implementation} -> ${pair.positionDelta.baseline}`)
     if (pair.attributesDelta) parts.push(`attributes: ${pair.attributesDelta.implementation} -> ${pair.attributesDelta.baseline}`)
-    if (!stylesOnly && pair.implementationText !== pair.baselineText) parts.push(`text: "${pair.implementationText}" -> "${pair.baselineText}"`)
+    if (pair.implementationText !== pair.baselineText) parts.push(`text: "${pair.implementationText}" -> "${pair.baselineText}"`)
     return `- ${label}: ${parts.join('; ')}`
+}
+
+function summarize(diff) {
+    const runs = diff.textRuns
+    const styles = [...diff.pairs, ...runs.differing].reduce((sum, pair) => sum + pair.styleDeltas.length, diff.background ? 1 : 0)
+    const texts = [...diff.pairs, ...runs.differing].filter((pair) => pair.implementationText !== pair.baselineText).length
+        + runs.onlyImpl.length + runs.onlyBase.length
+    const geometry = diff.pairs.filter((pair) => pair.sizeDelta || pair.positionDelta).length
+    const structure = diff.pairs.filter((pair) => pair.attributesDelta).length + diff.onlyImplementation.length + diff.onlyBaseline.length
+    return `Summary: ${styles} style diffs | ${texts} text diffs | ${geometry} geometry diffs | ${structure} structure diffs`
 }
 
 function readSpecimen(path) {
@@ -656,6 +772,9 @@ function readSpecimen(path) {
     const data = JSON.parse(readFileSync(file, 'utf8'))
     if (!data || typeof data.url !== 'string' || !Array.isArray(data.components)) {
         throw new Error(`${path}: expected specimen JSON produced by extractSpecimen`)
+    }
+    if (!Array.isArray(data.textRuns) || typeof data.background !== 'string') {
+        throw new Error(`${path}: specimen has no textRuns or background; extract it again with the current extractSpecimen`)
     }
     return { file, data }
 }
@@ -670,18 +789,16 @@ function runCli(args) {
         return 0
     }
     let allowDocLangMismatch = false
-    let stylesOnly = false
     const positional = []
     for (const arg of args) {
         if (arg === '--allow-doc-lang-mismatch') allowDocLangMismatch = true
-        else if (arg === '--styles-only') stylesOnly = true
         else if (arg.startsWith('-')) {
             console.error(`Unknown option: ${arg}`)
             return 2
         } else positional.push(arg)
     }
     if (positional.length !== 2) {
-        console.error('Usage: node compare-specimens.mjs <implementation.json> <baseline.json> [--allow-doc-lang-mismatch] [--styles-only]\n       node compare-specimens.mjs --extractor')
+        console.error('Usage: node compare-specimens.mjs <implementation.json> <baseline.json> [--allow-doc-lang-mismatch]\n       node compare-specimens.mjs --extractor')
         return 2
     }
     const impl = readSpecimen(positional[0])
@@ -710,27 +827,43 @@ function runCli(args) {
         preconditions.push(`Locale mismatch: implementation "${impl.data.lang}" vs baseline "${base.data.lang}"`)
     }
 
-    const diff = diffSpecimens(impl.data, base.data, { stylesOnly })
+    const diff = diffSpecimens(impl.data, base.data)
+    const runs = diff.textRuns
     const hasDiff = preconditions.length > 0 || diff.pairs.length > 0 || diff.onlyImplementation.length > 0 || diff.onlyBaseline.length > 0
+        || runs.differing.length > 0 || runs.onlyImpl.length > 0 || runs.onlyBase.length > 0 || Boolean(diff.background)
     const status = hasDiff ? 'DIFF' : 'MATCH'
-    const modeTag = stylesOnly ? ' (styles-only)' : ''
     const lines = [
-        `${status}: ${diff.identicalSignatures} identical | ${diff.pairs.length} differing | ${diff.onlyImplementation.length} only on implementation | ${diff.onlyBaseline.length} only on baseline${modeTag}`,
+        `${status}: ${diff.identicalSignatures} identical | ${diff.pairs.length} differing | ${diff.onlyImplementation.length} only on implementation | ${diff.onlyBaseline.length} only on baseline`,
         `Implementation: ${diff.implementationUrl}`,
         `Baseline: ${diff.baselineUrl}`,
+        summarize(diff),
+        `Text runs: ${runs.identical} identical | ${runs.differing.length} differing | ${runs.onlyImpl.length} only on implementation | ${runs.onlyBase.length} only on baseline`,
     ]
     for (const issue of preconditions) lines.push(`Precondition failed: ${issue}`)
+    if (diff.background) lines.push(`Scope background: ${describeStyleDelta(diff.background)}`)
     if (diff.pairs.length) {
         lines.push('Differing pairs:')
-        for (const pair of diff.pairs) lines.push(describePair(pair, { stylesOnly }))
+        for (const pair of diff.pairs) lines.push(describePair(pair))
     }
     if (diff.onlyImplementation.length) {
         lines.push('Only on implementation:')
-        for (const c of diff.onlyImplementation.slice(0, ONLY_LIST_LIMIT)) lines.push(`- ${c.role} "${c.text}"`)
+        for (const c of diff.onlyImplementation) lines.push(`- ${c.role} "${c.text}"`)
     }
     if (diff.onlyBaseline.length) {
         lines.push('Only on baseline:')
-        for (const c of diff.onlyBaseline.slice(0, ONLY_LIST_LIMIT)) lines.push(`- ${c.role} "${c.text}"`)
+        for (const c of diff.onlyBaseline) lines.push(`- ${c.role} "${c.text}"`)
+    }
+    if (runs.differing.length) {
+        lines.push('Differing text runs:')
+        for (const pair of runs.differing) lines.push(describePair(pair))
+    }
+    if (runs.onlyImpl.length) {
+        lines.push('Text runs only on implementation:')
+        for (const run of runs.onlyImpl) lines.push(`- text "${run.text}"`)
+    }
+    if (runs.onlyBase.length) {
+        lines.push('Text runs only on baseline:')
+        for (const run of runs.onlyBase) lines.push(`- text "${run.text}"`)
     }
     console.log(lines.join('\n'))
     return hasDiff ? 1 : 0

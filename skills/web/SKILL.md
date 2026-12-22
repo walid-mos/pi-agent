@@ -136,16 +136,19 @@ A one-time code of the agent's own item never needs the user: type `<name>.totp`
 Capture both sides through `e2e` (never launch a second browser) and compare the outputs with the bundled Node scripts
 in `scripts/`:
 
-- **Styles, geometry, text and structure (default)**: run `scripts/compare-specimens.mjs` (`node <this skill's directory>/scripts/compare-specimens.mjs <impl.json> <baseline.json> [--allow-doc-lang-mismatch] [--styles-only]`).
+- **Styles, geometry, text and structure (default)**: run `scripts/compare-specimens.mjs` (`node <this skill's directory>/scripts/compare-specimens.mjs <impl.json> <baseline.json> [--allow-doc-lang-mismatch]`).
   Extract each side's specimen in the open `e2e` session via `run_code` by evaluating the exported `extractSpecimen(scope)`
   function from `scripts/compare-specimens.mjs` (or printing it with `--extractor`) with the same `scope` selector on
   both sides, then write each JSON file. The diff pairs components by role (headings, buttons, links, inputs, selects,
-  textareas, tables, rows, dialogs, menus, menuitems, tooltips, regions) and visible text, checks OKLab colour distance,
-  scope-relative geometry (`>= 2 px`), attributes, locale and viewport, and lists unmatched components. Pass
-  `--allow-doc-lang-mismatch` only when visible copy matches in the same language and the baseline leaves `<html lang>`
-  unchanged on language switch. Pass `--styles-only` only when displayed records come from read-only external data that
-  cannot match the baseline's hardcoded names or item counts: it still enforces role coverage, locale, viewport and all
-  computed styles.
+  textareas, tables, rows, dialogs, menus, menuitems, tooltips, regions) and visible text, and also compares every
+  visible text run of the scope, unclipped, with its styles, the background painted behind it and the font that really
+  rendered it: a declared webfont that is not loaded, or has no face for the weight or style, does not count as that
+  font. Colours are compared as painted in 8-bit sRGB, so only rounding between two notations of one colour passes. It
+  also checks scope-relative geometry (`>= 2 px`), attributes, locale and viewport, and lists every unmatched component
+  and text run. Pass `--allow-doc-lang-mismatch` only when visible copy matches in the same language and the baseline
+  leaves `<html lang>` unchanged on language switch. No option skips text or any other part of the comparison: a
+  difference that comes from data the baseline cannot hold (a database record, a persona name) stays in the output, and
+  the report lists it as an explained exception for a human to judge.
 - **Exact raster equality (only when explicitly requested)**: run `scripts/compare-pixels.mjs`
   (`node <this skill's directory>/scripts/compare-pixels.mjs <impl.png> <baseline.png> [--out <diff.png>]`) on PNGs
   captured by `e2e` at the same viewport and region. Zero changed RGBA pixels exits 0; any difference prints the
