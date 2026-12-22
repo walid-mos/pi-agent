@@ -4,8 +4,8 @@
 import fs from "node:fs";
 import policy from "./policy.mjs";
 
-const TARGETS = ["Write", "FrontendBuild", "Build", "Think", "Review", "Search", "QuickBuild", "Quick", "Mini"];
-const INTENTS = ["Plan", "Frontend", "BigCode", "CodeReview", "Investigate", "SmallCode", "Lookup"];
+const TARGETS = ["Write", "ThreeD", "FrontendBuild", "Build", "Think", "Review", "Search", "QuickBuild", "Quick", "Mini"];
+const INTENTS = ["Plan", "Gen3D", "Frontend", "BigCode", "CodeReview", "Investigate", "SmallCode", "Lookup"];
 const HIGH_EFFORTS = new Set(["high", "xhigh", "max"]);
 const targetByGroup = new Map(TARGETS.map(($) => [`group/${policy.group_id_of({ $ })}`, { $ }]));
 const targetByPrimaryRef = new Map();

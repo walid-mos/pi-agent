@@ -13,6 +13,8 @@ def Laws.checkpoint_never_serves_inco(session):
       match target:
         case Policy.Write{}:
           {==}
+        case Policy.ThreeD{}:
+          {==}
         case Policy.FrontendBuild{}:
           {==}
         case Policy.Build{}:
@@ -34,6 +36,9 @@ def Laws.compact_goes_to_mini_at_low(session):
   {==}
 
 def Laws.plan_goes_to_think(session, size, has_hc, high_effort):
+  {==}
+
+def Laws.gen3d_goes_to_3d(session, size, has_hc, high_effort):
   {==}
 
 def Laws.frontend_goes_to_frontend_build(session, size, has_hc, high_effort):
@@ -208,6 +213,8 @@ def Laws.over_168k_start_never_serves_inco(said, high_effort, session, has_hc):
               match t:
                 case Policy.Write{}:
                   {==}
+                case Policy.ThreeD{}:
+                  {==}
                 case Policy.FrontendBuild{}:
                   {==}
                 case Policy.Build{}:
@@ -236,6 +243,8 @@ def Laws.over_168k_start_never_serves_inco(said, high_effort, session, has_hc):
               match t:
                 case Policy.Write{}:
                   {==}
+                case Policy.ThreeD{}:
+                  {==}
                 case Policy.FrontendBuild{}:
                   {==}
                 case Policy.Build{}:
@@ -256,6 +265,8 @@ def Laws.over_168k_start_never_serves_inco(said, high_effort, session, has_hc):
       match i:
         case Policy.Plan{}:
           {==}
+        case Policy.Gen3D{}:
+          {==}
         case Policy.Frontend{}:
           {==}
         case Policy.BigCode{}:
@@ -273,6 +284,8 @@ def Laws.over_168k_start_never_serves_inco(said, high_effort, session, has_hc):
                 case Policy.On{t}:
                   match t:
                     case Policy.Write{}:
+                      {==}
+                    case Policy.ThreeD{}:
                       {==}
                     case Policy.FrontendBuild{}:
                       {==}
@@ -302,6 +315,8 @@ def Laws.over_168k_start_never_serves_inco(said, high_effort, session, has_hc):
                   match t:
                     case Policy.Write{}:
                       {==}
+                    case Policy.ThreeD{}:
+                      {==}
                     case Policy.FrontendBuild{}:
                       {==}
                     case Policy.Build{}:
@@ -330,6 +345,8 @@ def Laws.over_168k_start_never_serves_inco(said, high_effort, session, has_hc):
                   match t:
                     case Policy.Write{}:
                       {==}
+                    case Policy.ThreeD{}:
+                      {==}
                     case Policy.FrontendBuild{}:
                       {==}
                     case Policy.Build{}:
@@ -350,6 +367,8 @@ def Laws.over_168k_start_never_serves_inco(said, high_effort, session, has_hc):
 def Laws.over_168k_inside_turn_never_serves_inco(target):
   match target:
     case Policy.Write{}:
+      {==}
+    case Policy.ThreeD{}:
       {==}
     case Policy.FrontendBuild{}:
       {==}
@@ -417,6 +436,18 @@ def Laws.fresh_hc_never_serves_inco(said, high_effort, size):
     case Policy.Sure{i}:
       match i:
         case Policy.Plan{}:
+          match size:
+            case Policy.Under40k{}:
+              {==}
+            case Policy.Between40kAnd60k{}:
+              {==}
+            case Policy.Between60kAnd100k{}:
+              {==}
+            case Policy.Between100kAnd168k{}:
+              {==}
+            case Policy.Over168k{}:
+              {==}
+        case Policy.Gen3D{}:
           match size:
             case Policy.Under40k{}:
               {==}
@@ -535,6 +566,8 @@ def Laws.one_rule_per_intent(intent):
   match intent:
     case Policy.Plan{}:
       {==}
+    case Policy.Gen3D{}:
+      {==}
     case Policy.Frontend{}:
       {==}
     case Policy.BigCode{}:
@@ -548,9 +581,14 @@ def Laws.one_rule_per_intent(intent):
     case Policy.Lookup{}:
       {==}
 
+def Laws.gen3d_precedes_frontend_and_build():
+  {==}
+
 def Laws.every_target_is_a_member_once(target):
   match target:
     case Policy.Write{}:
+      {==}
+    case Policy.ThreeD{}:
       {==}
     case Policy.FrontendBuild{}:
       {==}
@@ -573,6 +611,8 @@ def Laws.every_target_has_valid_distinct_backups(target):
   match target:
     case Policy.Write{}:
       {==}
+    case Policy.ThreeD{}:
+      {==}
     case Policy.FrontendBuild{}:
       {==}
     case Policy.Build{}:
@@ -594,6 +634,8 @@ def Laws.non_inco_targets_contain_no_inco(target):
   match target:
     case Policy.Write{}:
       {==}
+    case Policy.ThreeD{}:
+      {==}
     case Policy.FrontendBuild{}:
       {==}
     case Policy.Build{}:
@@ -614,6 +656,12 @@ def Laws.non_inco_targets_contain_no_inco(target):
 def Laws.write_uses_sol_then_opus():
   {==}
 
+def Laws.three_d_uses_astra_opus_then_neon():
+  {==}
+
+def Laws.three_d_pins_neon_high():
+  {==}
+
 def Laws.frontend_build_uses_opus_then_neon():
   {==}
 
@@ -632,6 +680,8 @@ def Laws.search_uses_glm_then_sol():
 def Laws.every_target_survives_single_provider_outage(target):
   match target:
     case Policy.Write{}:
+      {==}
+    case Policy.ThreeD{}:
       {==}
     case Policy.FrontendBuild{}:
       {==}
@@ -668,6 +718,8 @@ def Laws.orchestrate_is_neon_only_high_no_fallback():
 def Laws.orchestrate_excluded_from_router_targets(target):
   match target:
     case Policy.Write{}:
+      {==}
+    case Policy.ThreeD{}:
       {==}
     case Policy.FrontendBuild{}:
       {==}

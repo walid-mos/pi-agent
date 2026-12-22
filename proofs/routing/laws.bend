@@ -29,6 +29,13 @@ law plan_goes_to_think:
   for high_effort: Bool
   {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Plan{}}, size, has_hc, high_effort}, session}) == Policy.Outcome{Policy.Think{}, Policy.Inherit{}} : Policy.Outcome}
 
+law gen3d_goes_to_3d:
+  for session: Policy.Session
+  for size: Policy.ContextSize
+  for has_hc: Bool
+  for high_effort: Bool
+  {Policy.route(Policy.router(), Policy.Start{Policy.User{Policy.Sure{Policy.Gen3D{}}, size, has_hc, high_effort}, session}) == Policy.Outcome{Policy.ThreeD{}, Policy.Inherit{}} : Policy.Outcome}
+
 law frontend_goes_to_frontend_build:
   for session: Policy.Session
   for size: Policy.ContextSize
@@ -189,6 +196,8 @@ def same_target(a: Policy.Target, b: Policy.Target) -> Bool:
   match a b:
     case Policy.Write{} Policy.Write{}:
       True{}
+    case Policy.ThreeD{} Policy.ThreeD{}:
+      True{}
     case Policy.FrontendBuild{} Policy.FrontendBuild{}:
       True{}
     case Policy.Build{} Policy.Build{}:
@@ -215,6 +224,8 @@ def same_model(a: Policy.Model, b: Policy.Model) -> Bool:
     case Policy.Glm{} Policy.Glm{}:
       True{}
     case Policy.Sol{} Policy.Sol{}:
+      True{}
+    case Policy.Astra{} Policy.Astra{}:
       True{}
     case Policy.Sonnet{} Policy.Sonnet{}:
       True{}
@@ -256,6 +267,30 @@ def effort_of(r: Policy.Router) -> Policy.Effort:
 law one_rule_per_intent:
   for intent: Policy.Intent
   {rules_naming(rules_of(Policy.router()), intent) == 1n : Nat}
+
+def precedes_step(hit_earlier: Bool, hit_later: Bool, later_result: Bool) -> Bool:
+  match hit_earlier hit_later:
+    case True{} _:
+      True{}
+    case False{} True{}:
+      False{}
+    case False{} False{}:
+      later_result
+
+def rule_precedes_rule(+cond: Policy.Match, earlier: Policy.Intent, later: Policy.Intent, later_result: Bool) -> Bool:
+  precedes_step(match_names_intent(cond, earlier), match_names_intent(cond, later), later_result)
+
+def rule_precedes(rules: List<&2, Policy.Rule>, +earlier: Policy.Intent, +later: Policy.Intent) -> Bool:
+  match rules:
+    case Nil{}:
+      False{}
+    case Con{Policy.Rule{cond, use, effort}, rest}:
+      rule_precedes_rule(cond, earlier, later, rule_precedes(rest, earlier, later))
+
+law gen3d_precedes_frontend_and_build:
+  {Bool.and(
+    rule_precedes(rules_of(Policy.router()), Policy.Gen3D{}, Policy.Frontend{}),
+    rule_precedes(rules_of(Policy.router()), Policy.Gen3D{}, Policy.BigCode{})) == True{} : Bool}
 
 law every_target_is_a_member_once:
   for target: Policy.Target
@@ -309,6 +344,16 @@ def first_backup(backups: List<&2, Policy.Model>) -> Policy.Model:
 law write_uses_sol_then_opus:
   {Bool.and(same_model(Policy.primary_of(Policy.Write{}), Policy.Sol{}), same_model(first_backup(Policy.backups_of(Policy.Write{})), Policy.Opus{})) == True{} : Bool}
 
+law three_d_uses_astra_opus_then_neon:
+  {Policy.members_of_target(Policy.ThreeD{}) == [Policy.Astra{}, Policy.Opus{}, Policy.Neon{}] : List<&2, Policy.Model>}
+
+law three_d_pins_neon_high:
+  {Bool.and(
+    String.eq(Policy.member_suffix(Policy.ThreeD{}, Policy.Neon{}), ":high"),
+    Bool.and(
+      String.eq(Policy.member_suffix(Policy.ThreeD{}, Policy.Astra{}), ""),
+      String.eq(Policy.member_suffix(Policy.ThreeD{}, Policy.Opus{}), ""))) == True{} : Bool}
+
 law frontend_build_uses_opus_then_neon:
   {Bool.and(same_model(Policy.primary_of(Policy.FrontendBuild{}), Policy.Opus{}), same_model(first_backup(Policy.backups_of(Policy.FrontendBuild{})), Policy.Neon{})) == True{} : Bool}
 
@@ -331,6 +376,8 @@ law search_uses_glm_then_sol:
 def is_codex(m: Policy.Model) -> Bool:
   match m:
     case Policy.Sol{}:
+      True{}
+    case Policy.Astra{}:
       True{}
     case Policy.Luna{}:
       True{}

@@ -4,6 +4,7 @@
   "name": "router",
   "members": [
    "group/write",
+   "group/3d",
    "group/frontend-build",
    "group/build",
    "group/think",
@@ -24,6 +25,17 @@
    {
     "use": "group/think",
     "intent": "Plan before coding (architecture, spec, state machine, steps), or deeply analyze a hard problem: elusive bug (race condition, subtle state/cache issue, fix still failing) or complex trade-off.",
+    "where": [
+     {
+      "field": "last",
+      "op": "excludes",
+      "value": "[Checkpoint request"
+     }
+    ]
+   },
+   {
+    "use": "group/3d",
+    "intent": "Create, edit, or animate 3D scenes, models, meshes, materials, shaders, or procedural 3D assets (Blender/bpy, Three.js, React Three Fiber, WebGL/WebGPU, GLSL/WGSL, OpenSCAD/CAD, 3D rendering or physics animation).",
     "where": [
      {
       "field": "last",
@@ -159,6 +171,16 @@
    "codex/gpt-6.2-sol",
    "claude/claude-opus-5-5",
    "agy-tui/gemini-4-neon"
+  ],
+  "routing": "order"
+ },
+ {
+  "id": "3d",
+  "name": "3d",
+  "members": [
+   "codex/gpt-6.3-astra",
+   "claude/claude-opus-5-5",
+   "agy-tui/gemini-4-neon:high"
   ],
   "routing": "order"
  },

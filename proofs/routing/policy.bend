@@ -5,6 +5,7 @@ type Model is Data:
   Deepseek{}
   Glm{}
   Sol{}
+  Astra{}
   Sonnet{}
   Opus{}
   Fable{}
@@ -15,6 +16,7 @@ type Model is Data:
 # Named failover groups routed to by group/router.
 type Target is Data:
   Write{}
+  ThreeD{}
   FrontendBuild{}
   Build{}
   Think{}
@@ -27,6 +29,7 @@ type Target is Data:
 # What the user's message asks for, as the classifier names it.
 type Intent is Data:
   Plan{}
+  Gen3D{}
   Frontend{}
   BigCode{}
   CodeReview{}
@@ -103,10 +106,11 @@ type Router is Data:
 def router() -> Router:
   Router{
     Write{},
-    [FrontendBuild{}, Build{}, Think{}, Review{}, Search{}, QuickBuild{}, Quick{}, Mini{}],
+    [ThreeD{}, FrontendBuild{}, Build{}, Think{}, Review{}, Search{}, QuickBuild{}, Quick{}, Mini{}],
     [
       Rule{WhenCompact{}, Mini{}, PinLow{}},
       Rule{WhenIntent{Plan{}}, Think{}, Inherit{}},
+      Rule{WhenIntent{Gen3D{}}, ThreeD{}, Inherit{}},
       Rule{WhenIntent{Frontend{}}, FrontendBuild{}, Inherit{}},
       Rule{WhenIntent{BigCode{}}, Build{}, Inherit{}},
       Rule{WhenIntent{CodeReview{}}, Review{}, Inherit{}},
@@ -122,6 +126,8 @@ def primary_of(t: Target) -> Model:
   match t:
     case Write{}:
       Sol{}
+    case ThreeD{}:
+      Astra{}
     case FrontendBuild{}:
       Opus{}
     case Build{}:
@@ -142,6 +148,8 @@ def primary_of(t: Target) -> Model:
 def backups_of(t: Target) -> List<&2, Model>:
   match t:
     case Write{}:
+      [Opus{}, Neon{}]
+    case ThreeD{}:
       [Opus{}, Neon{}]
     case FrontendBuild{}:
       [Neon{}, Sol{}]
@@ -233,6 +241,8 @@ def ref_of(m: Model) -> String:
       "inco/glm-5.3-flash:fast"
     case Sol{}:
       "codex/gpt-6.2-sol"
+    case Astra{}:
+      "codex/gpt-6.3-astra"
     case Sonnet{}:
       "claude/claude-sonnet-5-5"
     case Opus{}:
@@ -255,6 +265,8 @@ def member_suffix(t: Target, m: Model) -> String:
       ":xhigh"
     case FrontendBuild{} Neon{}:
       ":high"
+    case ThreeD{} Neon{}:
+      ":high"
     case _ _:
       ""
 
@@ -262,6 +274,8 @@ def group_id_of(t: Target) -> String:
   match t:
     case Write{}:
       "write"
+    case ThreeD{}:
+      "3d"
     case FrontendBuild{}:
       "frontend-build"
     case Build{}:
@@ -283,6 +297,8 @@ def text_of(i: Intent) -> String:
   match i:
     case Plan{}:
       "Plan before coding (architecture, spec, state machine, steps), or deeply analyze a hard problem: elusive bug (race condition, subtle state/cache issue, fix still failing) or complex trade-off."
+    case Gen3D{}:
+      "Create, edit, or animate 3D scenes, models, meshes, materials, shaders, or procedural 3D assets (Blender/bpy, Three.js, React Three Fiber, WebGL/WebGPU, GLSL/WGSL, OpenSCAD/CAD, 3D rendering or physics animation)."
     case Frontend{}:
       "Write or change frontend/UI code (pages, components, styles, CSS, HTML, React/Astro)."
     case BigCode{}:
@@ -299,6 +315,8 @@ def text_of(i: Intent) -> String:
 def same_intent(a: Intent, b: Intent) -> Bool:
   match a b:
     case Plan{} Plan{}:
+      True{}
+    case Gen3D{} Gen3D{}:
       True{}
     case Frontend{} Frontend{}:
       True{}

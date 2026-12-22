@@ -182,12 +182,14 @@ function io_eff(k, run) {
 // =======
 
 function $router() {
-  return {$: "Router", "first": {$: "Write"}, "rest": {$: "Con", "head": {$: "FrontendBuild"}, "tail": {$: "Con", "head": {$: "Build"}, "tail": {$: "Con", "head": {$: "Think"}, "tail": {$: "Con", "head": {$: "Review"}, "tail": {$: "Con", "head": {$: "Search"}, "tail": {$: "Con", "head": {$: "QuickBuild"}, "tail": {$: "Con", "head": {$: "Quick"}, "tail": {$: "Con", "head": {$: "Mini"}, "tail": {$: "Nil"}}}}}}}}}, "rules": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCompact"}, "use": {$: "Mini"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Plan"}}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Frontend"}}, "use": {$: "FrontendBuild"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "BigCode"}}, "use": {$: "Build"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "CodeReview"}}, "use": {$: "Review"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenHighEffort"}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenGuardedIntent", "intent": {$: "Investigate"}, "limit": {$: "Max100k"}}, "use": {$: "Search"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenGuardedIntent", "intent": {$: "SmallCode"}, "limit": {$: "Max60k"}}, "use": {$: "QuickBuild"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenGuardedIntent", "intent": {$: "Lookup"}, "limit": {$: "Max40k"}}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Nil"}}}}}}}}}}, "stays": {$: "KeepSession"}, "effort": {$: "Auto"}};
+  return {$: "Router", "first": {$: "Write"}, "rest": {$: "Con", "head": {$: "ThreeD"}, "tail": {$: "Con", "head": {$: "FrontendBuild"}, "tail": {$: "Con", "head": {$: "Build"}, "tail": {$: "Con", "head": {$: "Think"}, "tail": {$: "Con", "head": {$: "Review"}, "tail": {$: "Con", "head": {$: "Search"}, "tail": {$: "Con", "head": {$: "QuickBuild"}, "tail": {$: "Con", "head": {$: "Quick"}, "tail": {$: "Con", "head": {$: "Mini"}, "tail": {$: "Nil"}}}}}}}}}}, "rules": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenCompact"}, "use": {$: "Mini"}, "effort": {$: "PinLow"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Plan"}}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Gen3D"}}, "use": {$: "ThreeD"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "Frontend"}}, "use": {$: "FrontendBuild"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "BigCode"}}, "use": {$: "Build"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenIntent", "intent": {$: "CodeReview"}}, "use": {$: "Review"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenHighEffort"}, "use": {$: "Think"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenGuardedIntent", "intent": {$: "Investigate"}, "limit": {$: "Max100k"}}, "use": {$: "Search"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenGuardedIntent", "intent": {$: "SmallCode"}, "limit": {$: "Max60k"}}, "use": {$: "QuickBuild"}, "effort": {$: "Inherit"}}, "tail": {$: "Con", "head": {$: "Rule", "cond": {$: "WhenGuardedIntent", "intent": {$: "Lookup"}, "limit": {$: "Max40k"}}, "use": {$: "Quick"}, "effort": {$: "PinLow"}}, "tail": {$: "Nil"}}}}}}}}}}}, "stays": {$: "KeepSession"}, "effort": {$: "Auto"}};
 }
 
 function $primary_of(_t_0) {
   if (_t_0.$ === "Write") {
     return {$: "Sol"};
+  } else if (_t_0.$ === "ThreeD") {
+    return {$: "Astra"};
   } else if (_t_0.$ === "FrontendBuild") {
     return {$: "Opus"};
   } else if (_t_0.$ === "Build") {
@@ -209,6 +211,8 @@ function $primary_of(_t_0) {
 
 function $backups_of(_t_0) {
   if (_t_0.$ === "Write") {
+    return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Neon"}, "tail": {$: "Nil"}}};
+  } else if (_t_0.$ === "ThreeD") {
     return {$: "Con", "head": {$: "Opus"}, "tail": {$: "Con", "head": {$: "Neon"}, "tail": {$: "Nil"}}};
   } else if (_t_0.$ === "FrontendBuild") {
     return {$: "Con", "head": {$: "Neon"}, "tail": {$: "Con", "head": {$: "Sol"}, "tail": {$: "Nil"}}};
@@ -306,6 +310,8 @@ function $ref_of(_m_0) {
     return "inco/glm-5.3-flash:fast";
   } else if (_m_0.$ === "Sol") {
     return "codex/gpt-6.2-sol";
+  } else if (_m_0.$ === "Astra") {
+    return "codex/gpt-6.3-astra";
   } else if (_m_0.$ === "Sonnet") {
     return "claude/claude-sonnet-5-5";
   } else if (_m_0.$ === "Opus") {
@@ -336,6 +342,12 @@ function $member_suffix(_t_0, _m_0) {
     } else {
       return "";
     }
+  } else if (_t_0.$ === "ThreeD") {
+    if (_m_0.$ === "Neon") {
+      return ":high";
+    } else {
+      return "";
+    }
   } else {
     return "";
   }
@@ -344,6 +356,8 @@ function $member_suffix(_t_0, _m_0) {
 function $group_id_of(_t_0) {
   if (_t_0.$ === "Write") {
     return "write";
+  } else if (_t_0.$ === "ThreeD") {
+    return "3d";
   } else if (_t_0.$ === "FrontendBuild") {
     return "frontend-build";
   } else if (_t_0.$ === "Build") {
@@ -366,6 +380,8 @@ function $group_id_of(_t_0) {
 function $text_of(_i_0) {
   if (_i_0.$ === "Plan") {
     return "Plan before coding (architecture, spec, state machine, steps), or deeply analyze a hard problem: elusive bug (race condition, subtle state/cache issue, fix still failing) or complex trade-off.";
+  } else if (_i_0.$ === "Gen3D") {
+    return "Create, edit, or animate 3D scenes, models, meshes, materials, shaders, or procedural 3D assets (Blender/bpy, Three.js, React Three Fiber, WebGL/WebGPU, GLSL/WGSL, OpenSCAD/CAD, 3D rendering or physics animation).";
   } else if (_i_0.$ === "Frontend") {
     return "Write or change frontend/UI code (pages, components, styles, CSS, HTML, React/Astro).";
   } else if (_i_0.$ === "BigCode") {
@@ -384,6 +400,12 @@ function $text_of(_i_0) {
 function $same_intent(_a_0, _b_0) {
   if (_a_0.$ === "Plan") {
     if (_b_0.$ === "Plan") {
+      return true;
+    } else {
+      return false;
+    }
+  } else if (_a_0.$ === "Gen3D") {
+    if (_b_0.$ === "Gen3D") {
       return true;
     } else {
       return false;
