@@ -72,11 +72,15 @@ for p in sorted(glob.glob(root + \"/routing/*.jsonl*\")):
             if d.get(\"model\") != \"group/router\" or d.get(\"agent\") != \"pi\" or d.get(\"time\", \"\") < since_iso:
                 continue
             r = d.get(\"rule\") or {}
+            a = d.get(\"affinity\") or {}
             u = (d.get(\"usage\") or [{}])[0]
+            t = (d.get(\"tries\") or [{}])[-1]
+            sent = \"%s/%s\" % (u[\"provider\"], u[\"model\"]) if u else \"%s/%s\" % (t.get(\"id\"), t.get(\"model\"))
             print(json.dumps({\"time\": d.get(\"time\"), \"session\": d.get(\"session\"), \"turn\": r.get(\"turn\"),
                 \"use\": r.get(\"use\"), \"when\": r.get(\"when\"), \"tokens\": r.get(\"tokens\"), \"compact\": r.get(\"compact\"),
                 \"effort\": d.get(\"effort\"), \"classified\": r.get(\"classified\"), \"tries\": len(d.get(\"tries\") or []),
-                \"model\": \"%s/%s\" % (u.get(\"provider\"), u.get(\"model\"))}))
+                \"model\": sent, \"inside\": bool(a.get(\"within\") or r.get(\"held\")),
+                \"capped\": [\"%s/%s\" % (x.get(\"provider\"), x.get(\"model\")) for x in d.get(\"left\") or [] if x.get(\"capped\")]}))
 print(json.dumps({\"since\": since_iso}))
 "' > "$scratch/turns.jsonl"
 node replay.mjs < "$scratch/turns.jsonl"

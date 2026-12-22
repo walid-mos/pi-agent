@@ -1,6 +1,8 @@
 // Replays Pi's logged group/router turns (JSON lines from check-live.sh on stdin) through the proven served_model()
-// and fails on any turn Magpie sent elsewhere. A turn whose first try failed over is counted, not compared:
-// served_model() says where a turn goes first after applying rules and per-model context caps.
+// and fails on any turn Magpie sent elsewhere. A turn whose first try failed over, or whose model Magpie set aside
+// because its account was at its quota cap, is counted, not compared, and so are the later requests of that turn:
+// served_model() says where a turn goes first after applying rules and per-model context caps. Requests inside a
+// turn that began before the window are counted, not compared, since the turn's target is unknown.
 import fs from "node:fs";
 import policy from "./policy.mjs";
 
@@ -43,7 +45,10 @@ const saidOf = (rec) => {
 };
 const turnOf = (rec) => {
   const when = rec.when || [];
-  if (when.some((w) => w.includes(policy.checkpoint_prefix()))) return { $: "Checkpoint" };
+  // Every rule also logs the negative condition `last doesn't contain "[Checkpoint request"`; only a positive one
+  // marks a checkpoint.
+  const prefix = policy.checkpoint_prefix();
+  if (when.some((w) => w.includes(prefix) && !w.startsWith("last doesn't contain"))) return { $: "Checkpoint" };
   if (rec.compact) return { $: "Compact" };
   const size = sizeOf(rec.tokens);
   const said = saidOf(rec);
@@ -58,26 +63,29 @@ const turnOf = (rec) => {
     $: "User",
     said,
     size,
-    has_hc: hasHc ? { $: "True" } : { $: "False" },
-    high_effort: highEffort ? { $: "True" } : { $: "False" },
+    // Bend compiles Bool to a JS boolean: an object here would always be truthy.
+    has_hc: hasHc,
+    high_effort: highEffort,
   };
 };
 
 const turnTarget = new Map(); // `${session} ${turn}` -> target of the turn's first request
 const lastTarget = new Map(); // session -> target of its latest turn
+const failedOver = new Set(); // keys of turns that failed over or skipped a capped model
 const count = { turns: 0, matched: 0, failover: 0, unknownHistory: 0, inside: 0 };
 const wrong = [];
 for (const rec of lines) {
   const key = `${rec.session} ${rec.turn}`;
+  if (rec.inside && !turnTarget.has(key)) { count.inside++; continue; }
   if (turnTarget.has(key)) {
     count.inside++;
-    if (rec.tries === 1) {
+    if (rec.tries === 1 && !failedOver.has(key)) {
       const wantInside = policy.ref_of(policy.served_model(policy.router(), {
         $: "Inside",
         target: turnTarget.get(key),
         size: sizeOf(rec.tokens),
       }));
-      if (rec.model !== wantInside) {
+      if (rec.model !== wantInside && !rec.capped.includes(wantInside)) {
         wrong.push(`${rec.time} inside turn ${rec.turn}: Magpie sent ${rec.model}, served_model() says ${wantInside}`);
       }
     }
@@ -90,7 +98,7 @@ for (const rec of lines) {
     if (!rec.compact) lastTarget.set(rec.session, actualTarget);
   }
   count.turns++;
-  if (rec.tries > 1) { count.failover++; continue; }
+  if (rec.tries > 1) { count.failover++; failedOver.add(key); continue; }
   if (rec.turn !== 1 && previous === undefined) { count.unknownHistory++; continue; }
   const session = previous ? { $: "On", target: previous } : { $: "Fresh" };
   const turn = turnOf(rec);
@@ -99,6 +107,7 @@ for (const rec of lines) {
   if (!turnTarget.has(key)) turnTarget.set(key, outcome.target);
   const want = policy.ref_of(policy.served_model(policy.router(), req));
   if (want === rec.model) count.matched++;
+  else if (rec.capped.includes(want)) { count.failover++; failedOver.add(key); }
   else wrong.push(`${rec.time} turn ${rec.turn} (${JSON.stringify(turn)}): Magpie sent ${rec.model}, served_model() says ${want}`);
 }
 
