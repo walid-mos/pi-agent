@@ -149,6 +149,11 @@ back, compare per-key hashes, check that the destination holds exactly the expec
 
 ## CLI pitfalls
 
+- For work the user directs to their other Mac under their own session, use its existing desktop Herdr connection
+  (`hc exec --on <mac> infisical login status`) and run the work there. A fresh SSH shell can see a locked login
+  Keychain even while the desktop Herdr session can read it. If Infisical reports that the session expired, have
+  the user renew it through `infisical login` in a desktop terminal on that Mac. Unattended workloads use the
+  identities above.
 - `infisical sm secrets delete` defaults to **personal** secrets: pass `--type shared --yes`, then list to confirm.
 - Several login profiles can coexist (`infisical profile list`); scripts select one explicitly with `--profile` or
   `INFISICAL_PROFILE`, never by relying on the default during a migration.
