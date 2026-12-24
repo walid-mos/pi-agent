@@ -1,7 +1,7 @@
 # Operating the self-hosted instance
 
 The instance runs with Docker Compose (official `docker-compose.prod.yml`, kept next to the untouched original
-`docker-compose.prod.yml.orig`) in `~/infisical/` on its host, inside a Colima VM. Host name, address and paths beyond
+`docker-compose.prod.yml.orig`) in `~/.local/share/infisical/` on its host, inside a Colima VM. Host name, address and paths beyond
 that are in `core:/homelab/reference`.
 
 Deviations from the official compose, and why:
@@ -19,10 +19,10 @@ display `docker compose config`.
 
 ## Backup
 
-`~/infisical/backup.sh`, run nightly by a launchd agent:
+The deployment's `backup.sh`, run nightly by `local.infisical-backup`:
 `docker compose -f docker-compose.prod.yml exec -T db pg_dump -U infisical infisical`,
 gzip, `gzip -t`, check the end-of-dump marker in the **last 8 lines** (pg_dump 18 ends with a `\unrestrict` line after
-the "dump complete" comment), keep 14 days. Log: `~/infisical/backups/backup.log`.
+the "dump complete" comment), and keep 14 days. The log lives in `backups/backup.log` under the deployment directory.
 
 Check: `launchctl print gui/$(id -u)/local.infisical-backup` (`last exit code = 0`) and the last `OK` line of the log.
 
