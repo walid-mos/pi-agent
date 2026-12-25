@@ -45,6 +45,7 @@ Keep one line per identity. No secret values, no client IDs.
 | `nextnode-ops-triage` | Universal Auth, TTL 1 h | `nextnode` (Viewer) | Ops triage LXC (CT 200), `/etc/ops-triage/pass-clef.env.pre-isolated` (root, inactive rollback) | 2026-12-16 |
 | `ops-triage-github-reader` | Universal Auth, TTL 1 h | `ops-triage-github` (Viewer) | Provisioned for CT 178 PR publisher (`/etc/ops-triage-pr-publisher/infisical.env`, undeployed) | 2026-12-16 |
 | `perso-mail-writer` | Universal Auth, TTL 1 h | `perso-mail` (Member) | perso VM (181), `~pot/.config/infisical/perso-mail-writer.env` | 2026-12-18 |
+| `mail-gate-reader` | Universal Auth, TTL 1 h | `mail-gate` (Viewer) | mail-gate LXC (CT 201), `/etc/mail-gate/infisical.env` (user `mail-gate`) | 2026-12-18 |
 
 Copies of a secret in more than one vault:
 - `RESEND_API_KEY` of `nextnode-landing` (`prod`, root) is copied to `core:/tools/alerts` (Mac fallback in `send-alert.sh`) and to `alerts:/` (CT 176 mailer). After a rotation, copy it to both with `scripts/copy-secret.sh`.
@@ -54,6 +55,9 @@ Copies of a secret in more than one vault:
 - The vmfactory broker (CT 178) cannot read `core`, so the `core:/homelab/reference` values it reads are copied to `broker:/homelab/reference`; `bash scripts/list-secret-names.sh broker main /homelab/reference` names them. After changing one in `core`, copy it again with `scripts/copy-secret.sh`.
 - `MAGPIE_KEY` of `nextnode:/magpie` is copied to `ops-triage:/magpie` so isolated triage workers reach Magpie without reading the broad `nextnode` vault. Rotate both copies together.
 - `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY` (`nextnode-agents` GitHub App) of `nextnode:/tools/github` are copied to `ops-triage-github:/tools/github` for CT 178 single-repo clone and Draft PR tokens. Rotate all copies together.
+- `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY` (`nextnode-agents` GitHub App) of `nextnode:/tools/github` are copied to `ops:/discord-deploys` so CT 171's `#pret-a-deployer` bot can mint down-scoped (`actions: write`, `contents: read`, `metadata: read`) 1 h tokens. Rotate in both together.
+- `DISCORD_ADMIN_BOT_TOKEN` of `core:/tools/discord` is copied to `ops:/discord-deploys/DISCORD_DEPLOY_BOT_TOKEN` (per user choice to reuse the Admin bot for CT 171's `#pret-a-deployer` Gateway bot). Rotate in both together.
+- `MAIL_GATE_PERSO_TOKEN` of `mail-gate` (`staging`, `/`) is copied to `magpie:/mcp` so Magpie injects the downstream bearer credential for `mail-gate-perso` at runtime without storing it in `library.json`. Rotate both copies together.
 
 GitHub credentials by vault (all `main`, folder `/tools/github`):
 - `core`: `GITHUB_TOKEN` (org-scoped fine-grained PAT for NextNodeSolutions) is kept intentionally for admin use; do not delete it or copy it to a Pot VM.
