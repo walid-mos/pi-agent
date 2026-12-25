@@ -1,25 +1,13 @@
 /**
- * What a Magpie response says in its headers: the model a routing group (`group/router`, `group/build`...) actually
- * sent the request to, and the share of each upstream subscription window already used.
- *
- * Magpie answers with the group's id in the body (`"model": "group/router"`), so Pi cannot tell the routed model from
- * the stream; it is only in `x-magpie-model` and `x-magpie-provider`. Upstream quota headers (Anthropic's
- * `anthropic-ratelimit-unified-<window>-utilization`) are passed through unchanged.
+ * What a Magpie response says in its headers: the share of each upstream subscription window already used. Upstream
+ * quota headers (Anthropic's `anthropic-ratelimit-unified-<window>-utilization`) are passed through unchanged.
  */
 
 /** Response headers as Pi gives them to `after_provider_response`: names in lowercase. */
 type Headers = Readonly<Record<string, string>>;
 
-export type Route = { model: string; provider: string | undefined };
-
 /** A rolling usage window of the upstream subscription. */
 export type Quota = { window: string; used: number; resetsAt: number | undefined };
-
-export function readRoute(headers: Headers): Route | undefined {
-	const model = headers["x-magpie-model"]?.trim();
-	if (!model) return undefined;
-	return { model, provider: headers["x-magpie-provider"]?.trim() || undefined };
-}
 
 const QUOTA = /^anthropic-ratelimit-unified-(\d+)([mhd])-utilization$/;
 const UNIT_MS = { m: 60_000, h: 3_600_000, d: 86_400_000 } as const;

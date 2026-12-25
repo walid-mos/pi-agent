@@ -1,11 +1,11 @@
-// Tests of reading Magpie's routing decision and the upstream quotas from a response's headers.
+// Tests of reading the upstream quotas from a Magpie response's headers.
 //
 // Run: node --test ~/.pi/agent/extensions/look/
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { readQuotas, readRoute } from "./magpie.ts";
+import { readQuotas } from "./magpie.ts";
 
 // Headers of a real `group/router` response, as Pi hands them to `after_provider_response` (lowercase names).
 const routerResponse = {
@@ -14,22 +14,7 @@ const routerResponse = {
 	"anthropic-ratelimit-unified-7d_oi-reset": "1795867200",
 	"anthropic-ratelimit-unified-7d_oi-utilization": "0.06",
 	"content-type": "text/event-stream; charset=utf-8",
-	"x-magpie-model": "claude/claude-opus-5-5",
-	"x-magpie-provider": "claude",
 };
-
-test("readRoute gives the model and provider Magpie chose", () => {
-	assert.deepEqual(readRoute(routerResponse), { model: "claude/claude-opus-5-5", provider: "claude" });
-});
-
-test("readRoute gives nothing for a response that Magpie did not route", () => {
-	assert.equal(readRoute({ "content-type": "application/json" }), undefined);
-	assert.equal(readRoute({ "x-magpie-model": "  " }), undefined);
-});
-
-test("readRoute keeps a route whose provider header is missing", () => {
-	assert.deepEqual(readRoute({ "x-magpie-model": "codex/gpt-6-luna" }), { model: "codex/gpt-6-luna", provider: undefined });
-});
 
 test("readQuotas reads each rolling window with its share used and reset time, shortest window first", () => {
 	assert.deepEqual(

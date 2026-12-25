@@ -3,14 +3,9 @@
  *
  * What it reads: the repository (name, branch, divergence from upstream, staged / modified / untracked / conflicted
  * files, stash, size of the uncommitted diff, last commit), the generation speed (live while a response streams, then
- * the exact rate of the latest responses), the model selected in Pi and, for a Magpie routing group, the model Magpie
- * actually routed the latest request to, read from the `x-magpie-model` response header at each request; then the
- * thinking level, the context window, tokens, cache hits and the upstream subscription quotas Magpie passes through.
- * Where each is drawn is said in footer-render.ts.
- *
- * The routed model is also written to the assistant message as `responseModel`, Pi's field for the model that
- * answered, which Magpie's body leaves at the group's id: a resumed session shows it at once, and Pi's per-model usage
- * counts it under its real name.
+ * the exact rate of the latest responses), the model selected in Pi, the thinking level, the context window, tokens,
+ * cache hits and the upstream subscription quotas Magpie passes through. Where each is drawn is said in
+ * footer-render.ts.
  *
  * Colors come from the theme (see footer-render.ts). `/footer` switches between this footer and Pi's own.
  */
@@ -19,7 +14,7 @@ import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 import { readRepo } from "./git.ts";
-import { type Quota, type Route, readQuotas, readRoute } from "./magpie.ts";
+import { type Quota, readQuotas } from "./magpie.ts";
 import { type FooterModel, type GitView, renderFooter, type Totals } from "./footer-render.ts";
 import { addDelta, finalRate, type Generation, liveRate, startGeneration, timeToFirstToken } from "./throughput.ts";
 import { WORKING_WORDS } from "./words.ts";
@@ -133,23 +128,6 @@ function readSessionStats(ctx: ExtensionContext): SessionStats {
 	return { totals, cacheHit, context: ctx.getContextUsage() };
 }
 
-/** The model each routing group last routed to, from the `responseModel` this extension wrote on the branch. */
-function routesOnBranch(ctx: ExtensionContext): Map<string, Route> {
-	const routes = new Map<string, Route>();
-	for (const entry of ctx.sessionManager.getBranch()) {
-		if (entry.type !== "message" || entry.message.role !== "assistant") continue;
-		const message = entry.message;
-		if (!message.responseModel) continue;
-		// Magpie names its models `<provider>/<model>`, the provider being what `x-magpie-provider` reports.
-		const slash = message.responseModel.indexOf("/");
-		routes.set(`${message.provider}/${message.model}`, {
-			model: message.responseModel,
-			provider: slash > 0 ? message.responseModel.slice(0, slash) : undefined,
-		});
-	}
-	return routes;
-}
-
 /** What the footer knows, read by the input box for its context gauge and its hints. */
 export type FooterState = { snapshot(): FooterModel };
 
@@ -169,10 +147,6 @@ export function footer(pi: ExtensionAPI): FooterState {
 	let gitRead: GitRead = "idle";
 	let gitPoll: ReturnType<typeof setInterval> | undefined;
 
-	/** Last route of each routing group, by `<provider>/<group id>`. */
-	let routes = new Map<string, Route>();
-	/** Route of the request in flight, waiting for its assistant message to be written. */
-	let inflightRoute: Route | undefined;
 	/** Latest quotas of each upstream provider. */
 	const quotas = new Map<string, Quota[]>();
 
@@ -243,7 +217,6 @@ export function footer(pi: ExtensionAPI): FooterState {
 	function snapshot(statuses: ReadonlyMap<string, string> = new Map()): FooterModel {
 		const now = Date.now();
 		const model = ctx?.model;
-		const route = model ? routes.get(`${model.provider}/${model.id}`) : undefined;
 		const phase = activity.kind === "busy" ? activity.phase : undefined;
 		const generation = phase && "generation" in phase ? phase.generation : undefined;
 		return {
@@ -254,7 +227,6 @@ export function footer(pi: ExtensionAPI): FooterState {
 			git,
 			sessionName: ctx?.sessionManager.getSessionName(),
 			model: model ? { provider: model.provider, id: model.id } : undefined,
-			route,
 			thinking: model?.reasoning ? pi.getThinkingLevel() : undefined,
 			speed: {
 				live: generation ? liveRate(generation, now) : undefined,
@@ -265,7 +237,7 @@ export function footer(pi: ExtensionAPI): FooterState {
 			context: stats.context,
 			totals: stats.totals,
 			cacheHit: stats.cacheHit,
-			quotas: (route?.provider ? quotas.get(route.provider) : model ? quotas.get(model.provider) : undefined) ?? [],
+			quotas: (model ? quotas.get(model.provider) : undefined) ?? [],
 			statuses: [...statuses.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text),
 		};
 	}
@@ -289,7 +261,6 @@ export function footer(pi: ExtensionAPI): FooterState {
 		ctx = current;
 		interactive = current.mode === "tui";
 		if (!interactive) return;
-		routes = routesOnBranch(current);
 		stats = readSessionStats(current);
 		if (enabled) install(current);
 		gitPoll ??= setInterval(() => void refreshGit(), GIT_POLL_MS);
@@ -307,7 +278,6 @@ export function footer(pi: ExtensionAPI): FooterState {
 
 	pi.on("session_tree", async (_event, current) => {
 		ctx = current;
-		routes = routesOnBranch(current);
 		refreshStats();
 	});
 	pi.on("session_compact", async (_event, current) => {
@@ -328,15 +298,8 @@ export function footer(pi: ExtensionAPI): FooterState {
 	pi.on("turn_start", async () => apply({ type: "request-sent" }));
 
 	pi.on("after_provider_response", async (event, current) => {
-		const route = readRoute(event.headers);
-		const model = current.model;
-		// A model called by its own name is routed to itself: only a routing group has a route worth showing.
-		if (route && model && route.model !== model.id) {
-			inflightRoute = route;
-			routes.set(`${model.provider}/${model.id}`, route);
-		}
 		const received = readQuotas(event.headers);
-		const provider = route?.provider ?? model?.provider;
+		const provider = current.model?.provider;
 		if (received.length > 0 && provider) quotas.set(provider, received);
 		render();
 	});
@@ -364,10 +327,7 @@ export function footer(pi: ExtensionAPI): FooterState {
 			ttft = timeToFirstToken(phase.generation);
 		}
 		apply({ type: "response-ended" });
-		const route = inflightRoute;
-		inflightRoute = undefined;
 		refreshStats();
-		if (route && !message.responseModel) return { message: { ...message, responseModel: route.model } };
 	});
 
 	pi.on("tool_execution_start", async (event) => apply({ type: "tool-started", id: event.toolCallId, name: event.toolName }));

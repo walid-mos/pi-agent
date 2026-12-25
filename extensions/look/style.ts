@@ -52,8 +52,6 @@ export const GLYPHS = {
 
 export type Palette = {
 	accent: Color;
-	/** A second accent, for the project's name. */
-	accent2: Color;
 	text: Color;
 	muted: Color;
 	dim: Color;
@@ -75,7 +73,6 @@ export function paletteOf(theme: Theme): Palette {
 	if (cached) return cached;
 	const palette: Palette = {
 		accent: colors.accent,
-		accent2: colors.mdHeading,
 		text: colors.text,
 		muted: colors.muted,
 		dim: colors.dim,

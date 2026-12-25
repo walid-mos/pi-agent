@@ -3,7 +3,7 @@
  * show. Glyphs, colors and meters come from `style.ts`.
  *
  * Two lines, each with what it is about at the left and the right, groups split by a thin bar:
- *   1. the project, its branch and its changes | the speed, the routed model and the thinking level;
+ *   1. the project, its branch and its changes | the speed, the model and the thinking level;
  *   2. the session and the last commit | what the session costs: tokens, cost, cache hits, quotas.
  * The context gauge sits in the input box's bottom border, where it is read while typing.
  */
@@ -12,11 +12,8 @@ import type { ContextUsage, Theme } from "@earendil-works/pi-coding-agent";
 import { mixColors, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 import type { Repo } from "./git.ts";
-import type { Quota, Route } from "./magpie.ts";
+import type { Quota } from "./magpie.ts";
 import { divider, formatTokens, GLYPHS, heat, heatBar, type Paint, type Palette, painter, paletteOf, sparkline } from "./style.ts";
-
-/** Upstream providers Magpie routes to, by the `x-magpie-provider` name, and their mark. */
-const PROVIDER_MARKS: Record<string, string> = { claude: "✻", codex: "◎", inco: "◇" };
 
 export type GitView =
 	| { kind: "loading" }
@@ -36,8 +33,6 @@ export type FooterModel = {
 	sessionName: string | undefined;
 	/** The model selected in Pi: a Magpie routing group or any other model. */
 	model: { provider: string; id: string } | undefined;
-	/** The model Magpie routed the latest request of that group to. */
-	route: Route | undefined;
 	/** Thinking level, for a reasoning model. */
 	thinking: ThinkingLevel | undefined;
 	speed: {
@@ -122,11 +117,9 @@ const TOP_LEVELS = [
 	"no-sparkline",
 	"branch-24",
 	"no-diff",
-	"short-group",
 	"no-thinking-label",
 	"no-speed",
 	"branch-16",
-	"no-group",
 	"no-thinking",
 	"branch-10",
 	"no-project",
@@ -194,22 +187,13 @@ function speed(model: FooterModel, theme: Theme, palette: Palette, level: TopLev
 	return content;
 }
 
-/** Provider mark, routing group, routed model in bold, glinting while Pi works. */
-function modelName(model: FooterModel, theme: Theme, palette: Palette, level: TopLevel): string {
+/** The selected model in bold, glinting while Pi works. */
+function modelName(model: FooterModel, theme: Theme, palette: Palette): string {
 	const paint = painter(theme);
 	const selected = model.model;
 	if (!selected) return paint("no model", palette.muted);
-	const routed = model.route;
-	const mark = routed?.provider ? PROVIDER_MARKS[routed.provider] : undefined;
-	const lead = mark ? `${paint(mark, palette.accent2)} ` : "";
-	// A routing group shows its name, then the model it routed to; any other model is shown alone.
-	const group =
-		routed && !atLeast(level, "no-group")
-			? `${paint(atLeast(level, "short-group") ? selected.id.replace(/^group\//, "") : selected.id, palette.muted)} ${paint(GLYPHS.prompt, palette.dim)} `
-			: "";
-	const label = routed ? routed.model : selected.id;
-	const name = label.slice(label.indexOf("/") + 1);
-	return lead + group + (model.busy ? glinting(theme, palette, name, model.frame) : paint(name, palette.text, true));
+	const name = selected.id.slice(selected.id.indexOf("/") + 1);
+	return model.busy ? glinting(theme, palette, name, model.frame) : paint(name, palette.text, true);
 }
 
 function thinking(model: FooterModel, theme: Theme, palette: Palette, level: TopLevel): string {
@@ -222,7 +206,7 @@ function thinking(model: FooterModel, theme: Theme, palette: Palette, level: Top
 function rightTop(model: FooterModel, theme: Theme, palette: Palette, level: TopLevel): string {
 	return groups(theme, [
 		atLeast(level, "no-speed") ? "" : speed(model, theme, palette, level),
-		modelName(model, theme, palette, level),
+		modelName(model, theme, palette),
 		thinking(model, theme, palette, level),
 	]);
 }
